@@ -1,0 +1,83 @@
+'use server';
+import mysql from 'mysql2/promise';
+import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { z } from 'zod';
+import { ConnectionConfigSchema, type ActionResult } from '@/lib/db/types';
+import { setSession, clearSession, getSession, poolId } from '@/lib/auth/session';
+import { baseOptions, closePool } from '@/lib/db/pool-registry';
+import { assertHostAllowed } from '@/lib/db/host-policy';
+import { listDatabases } from '@/lib/db/connection';
+import { rateLimit } from '@/lib/rate-limit';
+
+function mapMysqlError(err: unknown): { error: string; code?: string } {
+  const code = (err as { code?: string })?.code;
+  switch (code) {
+    case 'ER_ACCESS_DENIED_ERROR':
+      return { error: 'Access denied: check username/password.', code };
+    case 'ECONNREFUSED':
+      return { error: 'Connection refused: is MySQL listening on that host/port?', code };
+    case 'ETIMEDOUT':
+      return { error: 'Connection timed out.', code };
+    case 'ENOTFOUND':
+      return { error: 'Host not found.', code };
+    case 'HANDSHAKE_SSL_ERROR':
+      return { error: 'TLS handshake failed.', code };
+    default:
+      return { error: 'Could not connect to the server.', code };
+  }
+}
+
+export async function connectAction(
+  _prev: ActionResult<{ databases: string[] }> | null,
+  formData: FormData,
+): Promise<ActionResult<{ databases: string[] }>> {
+  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  if (!rateLimit(`connect:${ip}`, 10, 60_000)) {
+    return { ok: false, error: 'Too many attempts. Try again in a minute.', code: 'RATE_LIMITED' };
+  }
+
+  const parsed = ConnectionConfigSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    return { ok: false, error: 'Invalid input', fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  }
+  const cfg = parsed.data;
+
+  try {
+    assertHostAllowed(cfg.host);
+  } catch (e) {
+    return { ok: false, error: (e as Error).message, code: 'HOST_NOT_ALLOWED' };
+  }
+
+  // Verify with a one-off connection so a bad login never creates a pool
+  let probe: mysql.Connection | undefined;
+  try {
+    probe = await mysql.createConnection(baseOptions(cfg));
+    await probe.ping();
+  } catch (err) {
+    return { ok: false, ...mapMysqlError(err) };
+  } finally {
+    await probe?.end().catch(() => {});
+  }
+
+  await setSession(cfg);
+  return { ok: true, data: { databases: await listDatabases() } };
+}
+
+export async function refreshDatabasesAction(): Promise<ActionResult<string[]>> {
+  try {
+    return { ok: true, data: await listDatabases() };
+  } catch (err) {
+    if ((err as Error).name === 'UnauthenticatedError') {
+      return { ok: false, error: 'Session expired', code: 'UNAUTHENTICATED' };
+    }
+    return { ok: false, ...mapMysqlError(err) };
+  }
+}
+
+export async function disconnectAction(): Promise<never> {
+  const cfg = await getSession();
+  if (cfg) await closePool(poolId(cfg));
+  await clearSession();
+  redirect('/connect');
+}
