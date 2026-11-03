@@ -1,30 +1,28 @@
 services:
   app:
     build: .
-    ports:
-      - "3000:3000"
+    restart: unless-stopped
     env_file: .env
     environment:
-      # The bundled dev database below is reachable as host "mysql"
-      ALLOWED_DB_HOSTS: ${ALLOWED_DB_HOSTS:-mysql}
-    depends_on:
-      mysql:
-        condition: service_healthy
+      # Listen inside the container on the same port that's published on the host
+      PORT: ${APP_PORT:-3000}
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "${APP_PORT:-3000}:${APP_PORT:-3000}"
+    extra_hosts:
+      # Lets the container reach a MySQL server running on the host as "host.docker.internal"
+      - "host.docker.internal:host-gateway"
 
-  # Optional local database for development. Remove if you point the app at existing servers.
+  # Optional throwaway MySQL for testing: docker compose --profile devdb up -d
+  # Reachable from the app as host "mysql" (add it to ALLOWED_DB_HOSTS).
   mysql:
     image: mysql:8.4
+    profiles: ["devdb"]
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
-    ports:
-      - "3307:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-rootpass}"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
 
 volumes:
   mysql-data:

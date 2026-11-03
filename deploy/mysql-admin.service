@@ -1,0 +1,30 @@
+# systemd unit for running MySQL Admin without Docker.
+# Install:
+#   sudo cp deploy/mysql-admin.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now mysql-admin
+# Adjust User and WorkingDirectory below if you cloned somewhere other than /opt/MySQL_admin.
+# Port and other settings come from /opt/MySQL_admin/.env (APP_PORT etc.).
+
+[Unit]
+Description=MySQL Admin (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mysqladmin
+Group=mysqladmin
+WorkingDirectory=/opt/MySQL_admin
+ExecStart=/usr/bin/env node scripts/run.mjs start
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
