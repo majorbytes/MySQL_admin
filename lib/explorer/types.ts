@@ -9,6 +9,7 @@ export interface TableSummary {
   rowEstimate: number | null; // InnoDB: approximate + possibly stale
   dataBytes: number | null;
   indexBytes: number | null;
+  dataFree: number | null; // "Overhead" (reclaimable by OPTIMIZE)
   autoIncrement: string | null; // BIGINT UNSIGNED → string
   collation: string | null;
   comment: string;
@@ -69,7 +70,7 @@ export const FilterSchema = z.object({
 export type Filter = z.infer<typeof FilterSchema>;
 
 export const PAGE_SIZES = [25, 50, 100, 250, 500] as const;
-export const DEFAULT_PAGE_SIZE = 50;
+export const DEFAULT_PAGE_SIZE = 25;
 
 export const RowsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000_000).default(1),

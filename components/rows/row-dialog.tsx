@@ -32,6 +32,10 @@ interface Props {
   rowKey?: RowKey;
   onClose: () => void;
   onSaved: (message: string) => void;
+  /** Edit dialog opened via "Copy": start in "save as new row" mode */
+  initialAsNew?: boolean;
+  /** Render as a page section (Insert tab) instead of a modal */
+  inline?: boolean;
 }
 
 const fromLoaded = (v: LoadedValue): Field =>
@@ -54,9 +58,9 @@ function fieldError(c: ColumnInfo, f: Field): string | null {
   return null;
 }
 
-export function RowDialog({ database, structure, rowKey, onClose, onSaved }: Props) {
+export function RowDialog({ database, structure, rowKey, onClose, onSaved, initialAsNew = false, inline = false }: Props) {
   const isEdit = !!rowKey;
-  const [asNew, setAsNew] = useState(!isEdit); // edit dialog can "save as new row"
+  const [asNew, setAsNew] = useState(!isEdit || initialAsNew); // edit dialog can "save as new row"
   const [loaded, setLoaded] = useState<Record<string, LoadedValue> | null>(null);
   const [fields, setFields] = useState<Record<string, Field>>(() =>
     isEdit
@@ -144,16 +148,17 @@ export function RowDialog({ database, structure, rowKey, onClose, onSaved }: Pro
     ? Object.entries(rowKey).map(([k, v]) => `${k} = ${v.kind === 'text' ? v.text : v.kind === 'hex' ? `0x${v.hex}` : v.kind}`).join(', ')
     : null;
 
+  const W = inline ? INLINE : MODAL;
   return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
+    <W.Root open onOpenChange={(o: boolean) => !o && !pending && onClose()}>
+      <W.Content className={inline ? 'flex max-w-4xl flex-col gap-4' : 'max-h-[90dvh] overflow-y-auto sm:max-w-3xl'}>
+        <W.Header>
+          <W.Title>{title}</W.Title>
+          <W.Description>
             <span className="font-mono">{t}</span>
             {keyLabel && !asNew && <> · <span className="font-mono">{keyLabel}</span></>}
-          </DialogDescription>
-        </DialogHeader>
+          </W.Description>
+        </W.Header>
 
         {loadError ? (
           <Alert variant="destructive">
@@ -195,7 +200,7 @@ export function RowDialog({ database, structure, rowKey, onClose, onSaved }: Pro
           </Alert>
         )}
 
-        <DialogFooter className="gap-2 sm:justify-between">
+        <W.Footer className="gap-2 sm:justify-between">
           <div>
             {isEdit && loaded && (
               <Button variant="ghost" onClick={() => setAsNew((v) => !v)} disabled={pending}>
@@ -210,11 +215,23 @@ export function RowDialog({ database, structure, rowKey, onClose, onSaved }: Pro
               {!isEdit || asNew ? 'Insert row' : 'Save changes'}
             </Button>
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </W.Footer>
+      </W.Content>
+    </W.Root>
   );
 }
+
+const MODAL = { Root: Dialog, Content: DialogContent, Header: DialogHeader, Title: DialogTitle, Description: DialogDescription, Footer: DialogFooter };
+const INLINE = {
+  Root: ({ children }: { children: React.ReactNode; open?: boolean; onOpenChange?: (o: boolean) => void }) => <>{children}</>,
+  Content: ({ children, className }: { children: React.ReactNode; className?: string }) => <section className={className}>{children}</section>,
+  Header: ({ children }: { children: React.ReactNode }) => <div className="space-y-1">{children}</div>,
+  Title: ({ children }: { children: React.ReactNode }) => <h2 className="text-lg font-semibold">{children}</h2>,
+  Description: ({ children }: { children: React.ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>,
+  Footer: ({ children, className }: { children: React.ReactNode; className?: string }) => (
+    <div className={cn('flex flex-col-reverse border-t pt-3 sm:flex-row sm:justify-end', className)}>{children}</div>
+  ),
+};
 
 function FieldRow({ column: c, isKey, field, loaded, inserting, disabled, onChange }: {
   column: ColumnInfo;

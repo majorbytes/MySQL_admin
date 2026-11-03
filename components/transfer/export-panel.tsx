@@ -10,8 +10,10 @@ import { formatBytes, formatCount } from '@/lib/explorer/format';
 import type { TableSummary } from '@/lib/explorer/types';
 import { exportUrl } from '@/lib/transfer/client';
 
-export function ExportPanel({ database, tables }: { database: string; tables: TableSummary[] }) {
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(tables.map((t) => t.name)));
+export function ExportPanel({ database, tables, initialSelected }: { database: string; tables: TableSummary[]; initialSelected?: string[] }) {
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set(initialSelected?.length ? tables.map((t) => t.name).filter((n) => initialSelected.includes(n)) : tables.map((t) => t.name)),
+  );
   const [structure, setStructure] = useState(true);
   const [data, setData] = useState(true);
   const [dropTable, setDropTable] = useState(true);

@@ -10,7 +10,7 @@ const kindOf = (t: string): TableKind =>
 
 const TABLES_SQL = `
   SELECT TABLE_NAME AS name, TABLE_TYPE AS type, ENGINE AS engine, TABLE_ROWS AS rowEstimate,
-         DATA_LENGTH AS dataBytes, INDEX_LENGTH AS indexBytes, AUTO_INCREMENT AS autoIncrement,
+         DATA_LENGTH AS dataBytes, INDEX_LENGTH AS indexBytes, DATA_FREE AS dataFree, AUTO_INCREMENT AS autoIncrement,
          TABLE_COLLATION AS collation, TABLE_COMMENT AS comment,
          CREATE_TIME AS createdAt, UPDATE_TIME AS updatedAt
   FROM information_schema.TABLES
@@ -42,6 +42,7 @@ function mapTable(r: RowDataPacket): TableSummary {
     rowEstimate: kind === 'table' ? num(r.rowEstimate) : null,
     dataBytes: num(r.dataBytes),
     indexBytes: num(r.indexBytes),
+    dataFree: num(r.dataFree),
     autoIncrement: str(r.autoIncrement),
     collation: str(r.collation),
     comment: kind === 'view' && comment === 'VIEW' ? '' : comment,

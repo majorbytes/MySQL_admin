@@ -6,11 +6,13 @@ A modern phpMyAdmin replacement for MySQL and MariaDB, built with Next.js (App R
 
 | Module | Backend | UI |
 |---|---|---|
-| 1. Connection management | ✅ | ✅ Connect form + database picker |
+| 1. Connection management | ✅ | ✅ Connect form → server home |
 | 2. Query runner | ✅ Streaming `/api/query` + cancel action | ✅ SQL editor (autocomplete, Ctrl+Enter, run selection), streamed results, cancel, destructive-statement confirm, history |
-| 3. Table explorer | ✅ | ✅ Sidebar, browse (filter/sort/paginate), structure |
+| 3. Table explorer | ✅ | ✅ Navigation tree, phpMyAdmin-style Browse (Edit/Copy/Delete links, page/rows/sort-by-key bar), Search (query by example), structure |
 | 4. Schema editor | ✅ `alterTableAction` (structured ops → DDL, lock-wait timeout) | ✅ Add/edit/drop columns, add/drop indexes, add primary key, live SQL preview, ALGORITHM/LOCK |
-| 5. Import / export | ✅ Streaming export (`/api/export`), upload-then-run import with NDJSON progress | ✅ Import/Export page (SQL & CSV, mapping preview, progress, cancel), table export buttons (respect Browse filters) |
+| 5. Import / export | ✅ Streaming export (`/api/export`), upload-then-run import with NDJSON progress | ✅ Server / database / table Export and Import tabs (SQL & CSV, mapping preview, progress, cancel; table export can use the Browse filters) |
+| Operations | ✅ `app/actions/server.ts`, `app/actions/tables.ts` (validated names → DDL) | ✅ Create/drop database, create table, rename/move/copy/empty/drop table, table options, maintenance, kill process |
+| Server pages | ✅ `lib/server/info.ts` | ✅ Server info, Databases, Status, Processes, Variables, User accounts (read-only) |
 | Row editing | ✅ `app/actions/rows.ts` (prepared statements, optimistic conflict check) | ✅ Insert / edit / duplicate / delete in Browse (tables with a primary key) |
 
 ## Settings
@@ -129,7 +131,12 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **Query runner**: each run uses a dedicated connection (so raw-SQL session state never leaks into the pool), streams NDJSON with heartbeats, and enforces timeouts/cancel via `KILL QUERY`.
 - **Table explorer**: metadata from `information_schema`; rows via a GET route + React Query; deferred-join pagination for deep pages; capped counts; per-statement server-side timeouts (MySQL hint / MariaDB `SET STATEMENT`).
 - **Schema editor**: the browser sends structured operations, never raw DDL; the server validates them against the live schema and builds the `ALTER TABLE` with the same pure builder the preview uses (`lib/schema/ddl.ts`). `CHANGE COLUMN` restates every attribute (default, collation, `ON UPDATE`, comment) so renames don't silently drop them. DDL runs with `lock_wait_timeout = 10` so it fails fast instead of queueing behind open transactions.
-- **Theme**: dark by default; the toggle (sidebar / connect page) cycles dark → light → system and is remembered per browser.
+- **Layout (phpMyAdmin workflow)**: a resizable navigation panel (Home / Log out / SQL / theme / reload, Recent tables, expandable database → table tree) and a main frame with the breadcrumb bar (`Server » Database » Table`) and the tab row for that level. Tabs are routes, so every view is linkable and the back button works:
+  - Server: `/server` (info), `/server/databases`, `sql`, `status` (+ `processes`, `all`), `users`, `export`, `import`, `variables`
+  - Database: `/db/:db` (Structure), `sql`, `export`, `import`, `operations`, `create-table`
+  - Table: `/db/:db/tables/:t` (Browse), `structure`, `sql`, `search`, `insert`, `export`, `import`, `operations`
+- **Operations** (empty/drop/rename/copy/maintenance/create table/create & drop database) send names and options, never DDL; the server checks them against the live schema and builds the statements. Destructive ones show the exact SQL in a confirmation first, like phpMyAdmin.
+- **Theme**: dark by default; a pmahomme-like light theme is available (toggle in the navigation panel, or Server info → Appearance) and is remembered per browser.
 - **Export**: streams from a `START TRANSACTION WITH CONSISTENT SNAPSHOT` connection straight into the HTTP response (optionally through gzip), so memory stays flat. SQL dumps use UTC for TIMESTAMPs (recorded in the dump header), skip generated columns in INSERTs, strip view DEFINERs, and keep JSON/BLOB/BIT/spatial values byte-exact. CSV writes binary values as `0x…` hex and NULL as `\N` by default.
 - **Import**: the file is uploaded to `UPLOAD_DIR` first, then executed from disk on a dedicated connection while NDJSON progress streams back. SQL files are split incrementally (quotes, comments, `/*!…*/`, and mysqldump's `DELIMITER`); `.gz` is detected by content. CSV imports insert in 500-row batches, optionally in one transaction (roll back on any error), decode `0x…` hex into binary columns, and report the exact file line of a failing row.
 - **Row editing**: only for tables with a primary key (the key identifies the row). The editor loads the full row from the server (never the truncated grid values), runs prepared statements (`execute`, real placeholders), and adds `col <=> original` guards for the columns you changed, so a row someone else modified in the meantime is reported as a conflict instead of being overwritten. MariaDB's `LONGTEXT … CHECK (json_valid())` columns are recognized as JSON.
@@ -142,11 +149,16 @@ app/
   actions/            Server Actions (connect, disconnect, cancel query)
   api/query/          Streaming query runner
   api/db/.../rows/    Table explorer row data
-  connect/            Connect + database picker page
-  (app)/db/[database] Explorer layout, table pages
+  connect/            Connect page
+  (app)/              App shell (navigation tree + context bar)
+  (app)/server/       Server-level tabs
+  (app)/db/[database] Database tabs, and tables/[table]/ table tabs
 components/
-  connection/         Connect form, database picker
-  explorer/           Sidebar, data browser, filters, structure view
+  shell/              App shell, navigation tree, breadcrumb + tab bar
+  pma/                phpMyAdmin-style panels, messages, SQL confirm dialog
+  server/ database/   Server- and database-level views
+  connection/         Connect form
+  explorer/           Browse grid, search, table operations, structure view
   ui/                 shadcn/ui components
 hooks/                React Query + URL state hooks
 scripts/              run.mjs (reads .env → port/host), postbuild.mjs
@@ -155,5 +167,6 @@ lib/
   auth/               Session cookie sealing
   db/                 Pools, connection helper, dialect, host policy
   explorer/           Metadata + row queries
+  server/             Server info, status, variables, processes, users
   query/              Statement splitter, executor, registry
 ```

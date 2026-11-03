@@ -8,12 +8,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { DatabasePicker } from './database-picker';
 
 export function ConnectForm() {
   const [state, action, pending] = useActionState(connectAction, null);
-
-  if (state?.ok) return <DatabasePicker initial={state.data.databases} />;
 
   const fieldError = (name: string) => (state && !state.ok ? state.fieldErrors?.[name]?.[0] : undefined);
 

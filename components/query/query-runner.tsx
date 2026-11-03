@@ -26,15 +26,22 @@ const TIMEOUTS = [
 ] as const;
 
 interface Props {
-  database: string;
+  /** null = server level (no default database: qualify names as db.table) */
+  database: string | null;
   /** Used to remember the editor draft per page (e.g. "db:shop" or "table:shop.customers") */
   draftKey: string;
   initialSql?: string;
   schema?: Record<string, string[]>;
   defaultTable?: string;
+  /** phpMyAdmin's quick-fill buttons (SELECT *, INSERT, UPDATE…) above the editor */
+  templates?: { label: string; sql: string }[];
+  /** Column list beside the editor; clicking a name inserts it at the cursor */
+  columns?: string[];
+  /** Start from initialSql even if a saved draft exists (e.g. "Edit" from Browse) */
+  preferInitial?: boolean;
 }
 
-export function QueryRunner({ database, draftKey, initialSql = '', schema, defaultTable }: Props) {
+export function QueryRunner({ database, draftKey, initialSql = '', schema, defaultTable, templates, columns, preferInitial = false }: Props) {
   const [sql, setSql] = useState(initialSql);
   const [readOnly, setReadOnly] = useState(false);
   const [stopOnError, setStopOnError] = useState(true);
@@ -49,11 +56,11 @@ export function QueryRunner({ database, draftKey, initialSql = '', schema, defau
 
   // Restore draft + history after mount (localStorage is client-only)
   useEffect(() => {
-    const draft = loadDraft(draftKey);
+    const draft = preferInitial ? null : loadDraft(draftKey);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage
     if (draft) setSql(draft);
-    setHistory(loadHistory(database));
-  }, [draftKey, database]);
+    setHistory(loadHistory(database ?? ''));
+  }, [draftKey, database, preferInitial]);
 
   useEffect(() => {
     const t = setTimeout(() => saveDraft(draftKey, sql), 400);
@@ -69,7 +76,7 @@ export function QueryRunner({ database, draftKey, initialSql = '', schema, defau
 
   const start = useCallback(
     (text: string) => {
-      setHistory(pushHistory(database, text));
+      setHistory(pushHistory(database ?? '', text));
       void run(text, { database, readOnly, maxRows, timeoutMs, stopOnError });
     },
     [database, readOnly, maxRows, timeoutMs, stopOnError, run],
@@ -106,8 +113,47 @@ export function QueryRunner({ database, draftKey, initialSql = '', schema, defau
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="h-56 min-h-28 resize-y overflow-hidden rounded-md border focus-within:ring-2 focus-within:ring-ring/50">
-        <SqlEditor ref={editorRef} value={sql} onChange={setSql} onRun={onRun} schema={schema} defaultTable={defaultTable} />
+      {templates && templates.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {templates.map((t) => (
+            <Button key={t.label} type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={running} onClick={() => setSql(t.sql)}>
+              {t.label}
+            </Button>
+          ))}
+          <Button type="button" variant="ghost" size="sm" className="h-7 px-2.5 text-xs" disabled={running} onClick={() => setSql('')}>
+            Clear
+          </Button>
+        </div>
+      )}
+      <div className="flex gap-3">
+        <div className="h-56 min-h-28 min-w-0 flex-1 resize-y overflow-hidden rounded-md border focus-within:ring-2 focus-within:ring-ring/50">
+          <SqlEditor ref={editorRef} value={sql} onChange={setSql} onRun={onRun} schema={schema} defaultTable={defaultTable} />
+        </div>
+        {columns && columns.length > 0 && (
+          <div className="hidden w-48 shrink-0 flex-col rounded-md border md:flex">
+            <p className="border-b bg-panel-head px-2 py-1 text-xs font-medium">Columns</p>
+            <ul className="h-[12.5rem] overflow-auto py-1 font-mono text-xs" aria-label="Columns (click to insert)">
+              {columns.map((c) => (
+                <li key={c}>
+                  <button
+                    type="button"
+                    className="w-full truncate px-2 py-0.5 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    title={`Insert \`${c}\``}
+                    onClick={() => {
+                      const view = editorRef.current?.view;
+                      if (!view) return;
+                      const text = '`' + c.replace(/`/g, '``') + '`';
+                      view.dispatch(view.state.replaceSelection(text));
+                      view.focus();
+                    }}
+                  >
+                    {c}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -215,7 +261,7 @@ export function QueryRunner({ database, draftKey, initialSql = '', schema, defau
           <AlertDialogHeader>
             <AlertDialogTitle>Run destructive statement{confirm && confirm.statements.length > 1 ? 's' : ''}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will run against <span className="font-mono font-medium">{database}</span> and can&apos;t be undone:
+              This will run against <span className="font-mono font-medium">{database ?? 'the server'}</span> and can&apos;t be undone:
             </AlertDialogDescription>
           </AlertDialogHeader>
           <pre className="max-h-48 overflow-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap">

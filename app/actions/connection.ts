@@ -61,7 +61,7 @@ export async function connectAction(
   }
 
   await setSession(cfg);
-  return { ok: true, data: { databases: await listDatabases() } };
+  redirect('/server'); // phpMyAdmin lands on the server home page after login
 }
 
 export async function refreshDatabasesAction(): Promise<ActionResult<string[]>> {
