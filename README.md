@@ -7,7 +7,7 @@ A modern phpMyAdmin replacement for MySQL and MariaDB, built with Next.js (App R
 | Module | Backend | UI |
 |---|---|---|
 | 1. Connection management | ✅ | ✅ Connect form + database picker |
-| 2. Query runner | ✅ Streaming `/api/query` + cancel action | ⏳ Editor/result grid pending |
+| 2. Query runner | ✅ Streaming `/api/query` + cancel action | ✅ SQL editor (autocomplete, Ctrl+Enter, run selection), streamed results, cancel, destructive-statement confirm, history |
 | 3. Table explorer | ✅ | ✅ Sidebar, browse (filter/sort/paginate), structure |
 | 4. Schema editor | ⏳ | ⏳ |
 | 5. Import / export | ⏳ | ⏳ |

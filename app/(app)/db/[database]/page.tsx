@@ -1,4 +1,6 @@
-import { Table2 } from 'lucide-react';
+import Link from 'next/link';
+import { SquareTerminal, Table2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { decodeParam } from '@/lib/params';
 
 export default async function DatabaseHome({ params }: PageProps<'/db/[database]'>) {
@@ -9,6 +11,12 @@ export default async function DatabaseHome({ params }: PageProps<'/db/[database]
       <p className="text-sm">
         Select a table from <span className="font-mono">{database}</span> to browse it.
       </p>
+      <p className="text-sm">or</p>
+      <Button asChild variant="outline">
+        <Link href={`/db/${encodeURIComponent(database)}/sql`}>
+          <SquareTerminal className="mr-1 h-4 w-4" aria-hidden /> Open the SQL editor
+        </Link>
+      </Button>
     </div>
   );
 }

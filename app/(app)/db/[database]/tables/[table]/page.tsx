@@ -7,6 +7,7 @@ import { formatBytes, formatInt } from '@/lib/explorer/format';
 import { decodeParam } from '@/lib/params';
 import { DataBrowser } from '@/components/explorer/data-browser';
 import { StructureView } from '@/components/explorer/structure-view';
+import { QueryRunner } from '@/components/query/query-runner';
 
 export default async function TablePage({ params }: PageProps<'/db/[database]/tables/[table]'>) {
   const p = await params;
@@ -14,6 +15,7 @@ export default async function TablePage({ params }: PageProps<'/db/[database]/ta
   const structure = await getTableStructure(database, decodeParam(p.table));
   if (!structure) notFound();
   const t = structure.table;
+  const quoted = '`' + t.name.replace(/`/g, '``') + '`';
 
   return (
     <div key={t.name} className="flex h-full min-w-0 flex-col gap-4 p-4">
@@ -38,6 +40,7 @@ export default async function TablePage({ params }: PageProps<'/db/[database]/ta
         <TabsList className="self-start">
           <TabsTrigger value="browse">Browse</TabsTrigger>
           <TabsTrigger value="structure">Structure</TabsTrigger>
+          <TabsTrigger value="sql">SQL</TabsTrigger>
         </TabsList>
         <TabsContent value="browse" className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
           <Suspense fallback={null}>
@@ -46,6 +49,16 @@ export default async function TablePage({ params }: PageProps<'/db/[database]/ta
         </TabsContent>
         <TabsContent value="structure" className="min-h-0 flex-1 overflow-auto">
           <StructureView structure={structure} />
+        </TabsContent>
+        {/* forceMount: switching tabs must not unmount (and so cancel) a running query */}
+        <TabsContent value="sql" forceMount className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
+          <QueryRunner
+            database={database}
+            draftKey={`table:${database}.${t.name}`}
+            initialSql={`SELECT * FROM ${quoted} LIMIT 100;`}
+            schema={{ [t.name]: structure.columns.map((c) => c.name) }}
+            defaultTable={t.name}
+          />
         </TabsContent>
       </Tabs>
     </div>

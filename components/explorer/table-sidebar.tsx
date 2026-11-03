@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { Eye, Search, Table2 } from 'lucide-react';
+import { Eye, Search, SquareTerminal, Table2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,7 @@ import type { TableSummary } from '@/lib/explorer/types';
 export function TableSidebar({ database, tables }: { database: string; tables: TableSummary[] }) {
   const [query, setQuery] = useState('');
   const params = useParams<{ table?: string }>();
+  const pathname = usePathname();
   const activeTable = params.table ? decodeParam(params.table) : null;
 
   const filtered = useMemo(() => {
@@ -20,7 +21,9 @@ export function TableSidebar({ database, tables }: { database: string; tables: T
     return q ? tables.filter((t) => t.name.toLowerCase().includes(q)) : tables;
   }, [query, tables]);
 
-  const base = `/db/${encodeURIComponent(database)}/tables/`;
+  const dbBase = `/db/${encodeURIComponent(database)}`;
+  const base = `${dbBase}/tables/`;
+  const sqlActive = pathname === `${dbBase}/sql`;
 
   return (
     <nav aria-label="Tables" className="flex h-full flex-col border-r bg-muted/20">
@@ -31,6 +34,17 @@ export function TableSidebar({ database, tables }: { database: string; tables: T
             Switch
           </Link>
         </div>
+        <Link
+          href={`${dbBase}/sql`}
+          aria-current={sqlActive ? 'page' : undefined}
+          className={cn(
+            'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+            sqlActive && 'bg-accent font-medium',
+          )}
+        >
+          <SquareTerminal className="h-4 w-4 text-muted-foreground" aria-hidden />
+          SQL query
+        </Link>
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
           <Input
@@ -44,7 +58,7 @@ export function TableSidebar({ database, tables }: { database: string; tables: T
         </div>
       </div>
 
-      <ScrollArea className="min-h-0 flex-1">
+      <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block">
         {tables.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">This database has no tables.</p>
         ) : filtered.length === 0 ? (
@@ -66,11 +80,11 @@ export function TableSidebar({ database, tables }: { database: string; tables: T
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="truncate">{t.name}</span>
+                    <span className="min-w-0 truncate">{t.name}</span>
                     {t.kind !== 'table' && <span className="sr-only">(view)</span>}
                     {t.rowEstimate != null && (
                       <span
-                        className="ml-auto text-xs tabular-nums text-muted-foreground"
+                        className="ml-auto shrink-0 pl-1 text-xs tabular-nums text-muted-foreground"
                         aria-label={`about ${t.rowEstimate} rows`}
                       >
                         ~{formatCount(t.rowEstimate)}
