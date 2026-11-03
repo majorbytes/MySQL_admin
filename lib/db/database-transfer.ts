@@ -26,6 +26,7 @@ export interface CopyOptions {
   createDatabase: boolean;
   dropExisting: boolean; // "Add DROP TABLE / DROP VIEW"
   keepAutoIncrement: boolean; // "Add AUTO_INCREMENT value"
+  adjustPrivileges: boolean; // grant the same users the same rights on the copy
 }
 
 type StepKind = 'ddl' | 'view' | 'privileges' | 'session';
@@ -146,6 +147,30 @@ async function dbExists(conn: mysql.Connection, db: string): Promise<boolean> {
   return (await rows(conn, 'SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [db])).length > 0;
 }
 
+const GRANT_TABLES = ['db', 'tables_priv', 'columns_priv', 'procs_priv'] as const;
+
+/**
+ * Copy: duplicate every grant row on the old database under the new name. Grant tables differ
+ * between MySQL and MariaDB versions, so rows go through a temporary copy of the table instead
+ * of a hard-coded column list. Both the plain and the wildcard-escaped (cphr\_www) forms match.
+ */
+function copyPrivilegeSteps(src: string, dst: string): Step[] {
+  const from = [src, escapeGrantDb(src)].map((d) => mysql.escape(d)).join(', ');
+  const rename = `IF(Db = ${mysql.escape(src)}, ${mysql.escape(dst)}, ${mysql.escape(escapeGrantDb(dst))})`;
+  const steps: Step[] = [];
+  for (const t of GRANT_TABLES) {
+    const tmp = `dbx_priv_${t}`;
+    steps.push(
+      { sql: `CREATE TEMPORARY TABLE ${tmp} AS SELECT * FROM mysql.${t} WHERE Db IN (${from})`, kind: 'privileges' },
+      { sql: `UPDATE ${tmp} SET Db = ${rename}`, kind: 'privileges' },
+      { sql: `INSERT IGNORE INTO mysql.${t} SELECT * FROM ${tmp}`, kind: 'privileges' },
+      { sql: `DROP TEMPORARY TABLE ${tmp}`, kind: 'privileges' },
+    );
+  }
+  steps.push({ sql: 'FLUSH PRIVILEGES', kind: 'privileges' });
+  return steps;
+}
+
 export async function planCopy(conn: mysql.Connection, src: string, dst: string, o: CopyOptions): Promise<Plan> {
   const inv = await inventory(conn, src);
   const exists = await dbExists(conn, dst);
@@ -185,6 +210,7 @@ export async function planCopy(conn: mysql.Connection, src: string, dst: string,
     steps.push(...programSteps(inv, dst, o.dropExisting));
   }
   steps.push({ sql: 'SET FOREIGN_KEY_CHECKS = 1', kind: 'session' });
+  if (o.adjustPrivileges) steps.push(...copyPrivilegeSteps(src, dst));
   return { steps, warnings: inv.warnings };
 }
 
@@ -205,7 +231,7 @@ export async function planRename(conn: mysql.Connection, src: string, dst: strin
   steps.push(...programSteps(inv, dst, false));
 
   if (adjustPrivileges) {
-    for (const table of ['db', 'tables_priv', 'columns_priv', 'procs_priv']) {
+    for (const table of GRANT_TABLES) {
       steps.push({ sql: `UPDATE mysql.${table} SET Db = ${mysql.escape(dst)} WHERE Db = ${mysql.escape(src)}`, kind: 'privileges' });
       if (escapeGrantDb(src) !== src) {
         // Database-level grants may store the name with escaped wildcards (cphr\_www)
@@ -245,6 +271,7 @@ async function run(conn: mysql.Connection, plan: Plan, onFail?: (executed: strin
     executed.push(s.sql);
   };
   let i = 0;
+  let privilegesFailed = false;
   try {
     while (i < plan.steps.length) {
       const s = plan.steps[i];
@@ -273,11 +300,18 @@ async function run(conn: mysql.Connection, plan: Plan, onFail?: (executed: strin
         }
         continue;
       }
+      if (s.kind === 'privileges' && privilegesFailed) {
+        i++;
+        continue;
+      }
       try {
         await exec(s);
       } catch (e) {
         if (s.kind === 'privileges') {
+          // Grants are best-effort: the copy/rename itself already succeeded
+          privilegesFailed = true;
           warnings.push(`Privileges were not adjusted (${(e as { sqlMessage?: string }).sqlMessage ?? 'no access to the mysql schema'}).`);
+          await conn.query('DROP TEMPORARY TABLE IF EXISTS ' + GRANT_TABLES.map((t) => `dbx_priv_${t}`).join(', ')).catch(() => {});
           i++;
           continue;
         }

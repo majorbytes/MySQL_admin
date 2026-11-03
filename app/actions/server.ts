@@ -169,6 +169,7 @@ export async function copyDatabaseAction(input: {
   createDatabase: boolean;
   dropExisting: boolean;
   keepAutoIncrement: boolean;
+  adjustPrivileges: boolean;
   dryRun: boolean;
 }): Promise<TransferResult> {
   const parsed = z
@@ -179,6 +180,7 @@ export async function copyDatabaseAction(input: {
       createDatabase: z.boolean(),
       dropExisting: z.boolean(),
       keepAutoIncrement: z.boolean(),
+      adjustPrivileges: z.boolean(),
       dryRun: z.boolean(),
     })
     .safeParse(input);

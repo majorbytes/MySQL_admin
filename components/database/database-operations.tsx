@@ -19,7 +19,7 @@ const enc = encodeURIComponent;
 
 type Pending =
   | { kind: 'rename'; to: string; adjustPrivileges: boolean }
-  | { kind: 'copy'; to: string; mode: 'structure' | 'data' | 'both'; createDatabase: boolean; dropExisting: boolean; keepAutoIncrement: boolean; switchTo: boolean };
+  | { kind: 'copy'; to: string; mode: 'structure' | 'data' | 'both'; createDatabase: boolean; dropExisting: boolean; keepAutoIncrement: boolean; adjustPrivileges: boolean; switchTo: boolean };
 
 export function DatabaseOperations({
   database,
@@ -52,6 +52,7 @@ export function DatabaseOperations({
   const [createDb, setCreateDb] = useState(true);
   const [dropExisting, setDropExisting] = useState(false);
   const [keepAi, setKeepAi] = useState(true);
+  const [copyPrivs, setCopyPrivs] = useState(true);
   const [switchTo, setSwitchTo] = useState(false);
   // Confirmation of the planned statements
   const [pendingOp, setPendingOp] = useState<Pending | null>(null);
@@ -85,7 +86,7 @@ export function DatabaseOperations({
   const call = (op: Pending, dryRun: boolean) =>
     op.kind === 'rename'
       ? renameDatabaseAction({ database, to: op.to, adjustPrivileges: op.adjustPrivileges, dryRun })
-      : copyDatabaseAction({ database, to: op.to, mode: op.mode, createDatabase: op.createDatabase, dropExisting: op.dropExisting, keepAutoIncrement: op.keepAutoIncrement, dryRun });
+      : copyDatabaseAction({ database, to: op.to, mode: op.mode, createDatabase: op.createDatabase, dropExisting: op.dropExisting, keepAutoIncrement: op.keepAutoIncrement, adjustPrivileges: op.adjustPrivileges, dryRun });
 
   // Step 1: ask the server for the exact statements (read-only), show them for confirmation
   const prepare = (op: Pending) => {
@@ -212,7 +213,7 @@ export function DatabaseOperations({
               size="sm"
               disabled={pending || !copyTo.trim() || copyTo.trim() === database}
               onClick={() =>
-                prepare({ kind: 'copy', to: copyTo.trim(), mode: copyMode, createDatabase: createDb, dropExisting, keepAutoIncrement: keepAi, switchTo })
+                prepare({ kind: 'copy', to: copyTo.trim(), mode: copyMode, createDatabase: createDb, dropExisting, keepAutoIncrement: keepAi, adjustPrivileges: copyPrivs, switchTo })
               }
             >
               {busy === 'copy' && <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden />} Go
@@ -230,6 +231,10 @@ export function DatabaseOperations({
               <Opt id="cp-create" label="CREATE DATABASE before copying" checked={createDb} onChange={setCreateDb} />
               <Opt id="cp-drop" label="Add DROP TABLE / DROP VIEW" checked={dropExisting} onChange={setDropExisting} disabled={copyMode === 'data'} />
               <Opt id="cp-ai" label="Add AUTO_INCREMENT value" checked={keepAi} onChange={setKeepAi} disabled={copyMode === 'data'} />
+              <div className="flex items-center gap-2">
+                <Opt id="cp-priv" label="Adjust privileges" checked={copyPrivs} onChange={setCopyPrivs} />
+                <span className="text-xs text-muted-foreground">(gives users the same grants on the copy; needs INSERT on the mysql schema)</span>
+              </div>
               <Opt id="cp-switch" label="Switch to copied database" checked={switchTo} onChange={setSwitchTo} />
             </div>
             <p className="text-xs text-muted-foreground">
