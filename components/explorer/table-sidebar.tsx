@@ -8,6 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { formatCount } from '@/lib/explorer/format';
 import { decodeParam } from '@/lib/params';
+import { ThemeToggle } from '@/components/theme-toggle';
 import type { TableSummary } from '@/lib/explorer/types';
 
 export function TableSidebar({ database, tables }: { database: string; tables: TableSummary[] }) {
@@ -30,9 +31,12 @@ export function TableSidebar({ database, tables }: { database: string; tables: T
       <div className="space-y-2 border-b p-3">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-sm font-semibold" title={database}>{database}</p>
-          <Link href="/connect" className="shrink-0 text-xs text-muted-foreground hover:underline">
-            Switch
-          </Link>
+          <div className="flex shrink-0 items-center gap-1">
+            <ThemeToggle />
+            <Link href="/connect" className="text-xs text-muted-foreground hover:underline">
+              Switch
+            </Link>
+          </div>
         </div>
         <Link
           href={`${dbBase}/sql`}
@@ -51,7 +55,7 @@ export function TableSidebar({ database, tables }: { database: string; tables: T
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Filter ${tables.length} tables…`}
+            placeholder={`Filter ${tables.length} ${tables.length === 1 ? 'table' : 'tables'}…`}
             aria-label="Filter tables"
             className="h-9 pl-8"
           />

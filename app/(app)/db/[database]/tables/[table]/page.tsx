@@ -8,6 +8,8 @@ import { decodeParam } from '@/lib/params';
 import { DataBrowser } from '@/components/explorer/data-browser';
 import { StructureView } from '@/components/explorer/structure-view';
 import { QueryRunner } from '@/components/query/query-runner';
+import { SchemaEditor } from '@/components/schema/schema-editor';
+import { getDialect } from '@/lib/db/dialect';
 
 export default async function TablePage({ params }: PageProps<'/db/[database]/tables/[table]'>) {
   const p = await params;
@@ -15,6 +17,7 @@ export default async function TablePage({ params }: PageProps<'/db/[database]/ta
   const structure = await getTableStructure(database, decodeParam(p.table));
   if (!structure) notFound();
   const t = structure.table;
+  const dialect = await getDialect();
   const quoted = '`' + t.name.replace(/`/g, '``') + '`';
 
   return (
@@ -48,7 +51,11 @@ export default async function TablePage({ params }: PageProps<'/db/[database]/ta
           </Suspense>
         </TabsContent>
         <TabsContent value="structure" className="min-h-0 flex-1 overflow-auto">
-          <StructureView structure={structure} />
+          {t.kind === 'table' ? (
+            <SchemaEditor database={database} structure={structure} dialect={dialect} />
+          ) : (
+            <StructureView structure={structure} />
+          )}
         </TabsContent>
         {/* forceMount: switching tabs must not unmount (and so cancel) a running query */}
         <TabsContent value="sql" forceMount className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">

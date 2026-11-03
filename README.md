@@ -9,7 +9,7 @@ A modern phpMyAdmin replacement for MySQL and MariaDB, built with Next.js (App R
 | 1. Connection management | ✅ | ✅ Connect form + database picker |
 | 2. Query runner | ✅ Streaming `/api/query` + cancel action | ✅ SQL editor (autocomplete, Ctrl+Enter, run selection), streamed results, cancel, destructive-statement confirm, history |
 | 3. Table explorer | ✅ | ✅ Sidebar, browse (filter/sort/paginate), structure |
-| 4. Schema editor | ⏳ | ⏳ |
+| 4. Schema editor | ✅ `alterTableAction` (structured ops → DDL, lock-wait timeout) | ✅ Add/edit/drop columns, add/drop indexes, add primary key, live SQL preview, ALGORITHM/LOCK |
 | 5. Import / export | ⏳ | ⏳ |
 
 ## Settings
@@ -125,6 +125,8 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **SSRF guard**: `ALLOWED_DB_HOSTS` must list permitted DB hosts in production.
 - **Query runner**: each run uses a dedicated connection (so raw-SQL session state never leaks into the pool), streams NDJSON with heartbeats, and enforces timeouts/cancel via `KILL QUERY`.
 - **Table explorer**: metadata from `information_schema`; rows via a GET route + React Query; deferred-join pagination for deep pages; capped counts; per-statement server-side timeouts (MySQL hint / MariaDB `SET STATEMENT`).
+- **Schema editor**: the browser sends structured operations, never raw DDL; the server validates them against the live schema and builds the `ALTER TABLE` with the same pure builder the preview uses (`lib/schema/ddl.ts`). `CHANGE COLUMN` restates every attribute (default, collation, `ON UPDATE`, comment) so renames don't silently drop them. DDL runs with `lock_wait_timeout = 10` so it fails fast instead of queueing behind open transactions.
+- **Theme**: dark by default; the toggle (sidebar / connect page) cycles dark → light → system and is remembered per browser.
 - Next.js 16: request interception lives in `proxy.ts` (formerly `middleware.ts`).
 
 ## Project layout
