@@ -21,7 +21,7 @@ export class ExplorerError extends Error {
 const id = (name: string) => escapeId(name, true); // dots are literal, never qualifiers
 const escapeLike = (v: string) => v.replace(/[\\%_]/g, '\\$&');
 
-function compileWhere(filters: Filter[], columns: Set<string>): { sql: string; params: unknown[] } {
+export function compileWhere(filters: Filter[], columns: Set<string>): { sql: string; params: unknown[] } {
   const parts: string[] = [];
   const params: unknown[] = [];
   for (const f of filters) {

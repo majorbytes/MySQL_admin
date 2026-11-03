@@ -10,6 +10,7 @@ import { StructureView } from '@/components/explorer/structure-view';
 import { QueryRunner } from '@/components/query/query-runner';
 import { SchemaEditor } from '@/components/schema/schema-editor';
 import { getDialect } from '@/lib/db/dialect';
+import { TableTransferButtons } from '@/components/transfer/table-transfer-buttons';
 
 export default async function TablePage({ params }: PageProps<'/db/[database]/tables/[table]'>) {
   const p = await params;
@@ -36,6 +37,9 @@ export default async function TablePage({ params }: PageProps<'/db/[database]/ta
             <div><dt className="sr-only">Collation</dt><dd>{t.collation}</dd></div>
           )}
         </dl>
+        <Suspense fallback={null}>
+          <TableTransferButtons database={database} table={t.name} isView={t.kind !== 'table'} />
+        </Suspense>
         {t.comment && <p className="basis-full text-sm text-muted-foreground">{t.comment}</p>}
       </header>
 

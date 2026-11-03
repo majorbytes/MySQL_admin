@@ -10,7 +10,7 @@ A modern phpMyAdmin replacement for MySQL and MariaDB, built with Next.js (App R
 | 2. Query runner | ✅ Streaming `/api/query` + cancel action | ✅ SQL editor (autocomplete, Ctrl+Enter, run selection), streamed results, cancel, destructive-statement confirm, history |
 | 3. Table explorer | ✅ | ✅ Sidebar, browse (filter/sort/paginate), structure |
 | 4. Schema editor | ✅ `alterTableAction` (structured ops → DDL, lock-wait timeout) | ✅ Add/edit/drop columns, add/drop indexes, add primary key, live SQL preview, ALGORITHM/LOCK |
-| 5. Import / export | ⏳ | ⏳ |
+| 5. Import / export | ✅ Streaming export (`/api/export`), upload-then-run import with NDJSON progress | ✅ Import/Export page (SQL & CSV, mapping preview, progress, cancel), table export buttons (respect Browse filters) |
 
 ## Settings
 
@@ -23,6 +23,8 @@ All settings live in a `.env` file in the project root (copy `.env.example`):
 | `SESSION_SECRET` | — | **Required.** 32+ random chars; encrypts the credential cookie (`openssl rand -base64 48`) |
 | `ALLOWED_DB_HOSTS` | — | **Required in production.** Comma-separated DB hosts users may connect to |
 | `INSECURE_COOKIES` | `false` | Set `true` only if you browse the app over plain `http://` (no TLS) |
+| `MAX_IMPORT_MB` | `1024` | Largest file accepted by Import |
+| `UPLOAD_DIR` | system temp dir | Where uploads wait until they're imported (deleted afterwards, or after 1 hour) |
 
 Real environment variables (e.g. from systemd) override values in `.env`.
 
@@ -116,7 +118,7 @@ npm ci && npm run build && sudo systemctl restart mysql-admin
 
 ### Firewall / HTTPS
 
-Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This app handles database passwords, so for anything beyond a trusted LAN put it behind a TLS reverse proxy (nginx/Caddy) and set `APP_HOST=127.0.0.1`. For nginx, disable buffering on `/api/query` (`proxy_buffering off;`) so query results stream.
+Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This app handles database passwords, so for anything beyond a trusted LAN put it behind a TLS reverse proxy (nginx/Caddy) and set `APP_HOST=127.0.0.1`. For nginx, disable buffering on `/api/query`, `/api/export` and `/api/import/run` (`proxy_buffering off;`) so results, downloads and import progress stream, and raise `client_max_body_size` (default 1 MB) to at least your `MAX_IMPORT_MB` or imports fail with 413.
 
 ## Architecture notes
 
@@ -127,6 +129,8 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **Table explorer**: metadata from `information_schema`; rows via a GET route + React Query; deferred-join pagination for deep pages; capped counts; per-statement server-side timeouts (MySQL hint / MariaDB `SET STATEMENT`).
 - **Schema editor**: the browser sends structured operations, never raw DDL; the server validates them against the live schema and builds the `ALTER TABLE` with the same pure builder the preview uses (`lib/schema/ddl.ts`). `CHANGE COLUMN` restates every attribute (default, collation, `ON UPDATE`, comment) so renames don't silently drop them. DDL runs with `lock_wait_timeout = 10` so it fails fast instead of queueing behind open transactions.
 - **Theme**: dark by default; the toggle (sidebar / connect page) cycles dark → light → system and is remembered per browser.
+- **Export**: streams from a `START TRANSACTION WITH CONSISTENT SNAPSHOT` connection straight into the HTTP response (optionally through gzip), so memory stays flat. SQL dumps use UTC for TIMESTAMPs (recorded in the dump header), skip generated columns in INSERTs, strip view DEFINERs, and keep JSON/BLOB/BIT/spatial values byte-exact. CSV writes binary values as `0x…` hex and NULL as `\N` by default.
+- **Import**: the file is uploaded to `UPLOAD_DIR` first, then executed from disk on a dedicated connection while NDJSON progress streams back. SQL files are split incrementally (quotes, comments, `/*!…*/`, and mysqldump's `DELIMITER`); `.gz` is detected by content. CSV imports insert in 500-row batches, optionally in one transaction (roll back on any error), decode `0x…` hex into binary columns, and report the exact file line of a failing row.
 - Next.js 16: request interception lives in `proxy.ts` (formerly `middleware.ts`).
 
 ## Project layout

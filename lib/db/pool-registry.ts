@@ -32,6 +32,7 @@ export const baseOptions = (cfg: ConnectionConfig): mysql.ConnectionOptions => (
   dateStrings: true, // never let JS Date mangle DATETIME/zero dates
   supportBigNumbers: true,
   bigNumberStrings: true, // BIGINT/DECIMAL as strings, no precision loss
+  jsonStrings: true, // JSON as the exact stored text (MySQL JSON type and MariaDB's LONGTEXT JSON alike)
 });
 
 export function getPool(id: string, cfg: ConnectionConfig): Pool {
