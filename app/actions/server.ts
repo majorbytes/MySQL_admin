@@ -10,6 +10,7 @@ import { listCollations } from '@/lib/server/info';
 import { listTables } from '@/lib/explorer/metadata';
 import { quoteId } from '@/lib/schema/ddl';
 import type { TableSummary } from '@/lib/explorer/types';
+import { copyDatabase, renameDatabase, type CopyMode, type Plan, type RunResult } from '@/lib/db/database-transfer';
 
 const dbName = z
   .string()
@@ -107,5 +108,91 @@ export async function navTablesAction(database: string): Promise<ActionResult<Pi
     return { ok: true, data: tables.map(({ name, kind }) => ({ name, kind })) };
   } catch (e) {
     return fail(e);
+  }
+}
+
+/* ---------- Rename / copy database ---------- */
+
+type TransferResult =
+  | { ok: true; dryRun: true; steps: string[]; warnings: string[] }
+  | { ok: true; dryRun: false; executed: string[]; warnings: string[]; elapsedMs: number }
+  | { ok: false; error: string; log?: string };
+
+function transferFail(e: unknown): TransferResult {
+  if (e instanceof DdlError) return { ok: false, error: e.message, log: e.sql };
+  if ((e as Error)?.name === 'UnauthenticatedError') return { ok: false, error: 'Session expired' };
+  const err = e as { errno?: number; sqlMessage?: string; message?: string };
+  return { ok: false, error: err.sqlMessage ? `#${err.errno} - ${err.sqlMessage}` : (err.message ?? 'Request failed') };
+}
+
+function shape(res: Plan | RunResult, dryRun: boolean): TransferResult {
+  if (dryRun) {
+    const p = res as Plan;
+    return { ok: true, dryRun: true, steps: p.steps.filter((s) => s.kind !== 'session').map((s) => s.sql), warnings: p.warnings };
+  }
+  const r = res as RunResult;
+  return { ok: true, dryRun: false, executed: r.executed, warnings: r.warnings, elapsedMs: r.elapsedMs };
+}
+
+async function checkSource(database: string) {
+  if (!(await listDatabases()).includes(database)) throw new DdlError(`Database "${database}" not found`);
+  if (SYSTEM_SCHEMAS.has(database.toLowerCase())) throw new DdlError("System schemas can't be renamed or copied here");
+}
+
+export async function renameDatabaseAction(input: {
+  database: string;
+  to: string;
+  adjustPrivileges: boolean;
+  dryRun: boolean;
+}): Promise<TransferResult> {
+  const parsed = z
+    .object({ database: z.string().min(1).max(64), to: dbName, adjustPrivileges: z.boolean(), dryRun: z.boolean() })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid input' };
+  const { database, to, adjustPrivileges, dryRun } = parsed.data;
+  try {
+    await checkSource(database);
+    if (SYSTEM_SCHEMAS.has(to.toLowerCase())) return { ok: false, error: `"${to}" is a reserved schema name` };
+    const res = await renameDatabase(database, to, adjustPrivileges, dryRun);
+    if (!dryRun) revalidatePath('/', 'layout');
+    return shape(res, dryRun);
+  } catch (e) {
+    if (!dryRun) revalidatePath('/', 'layout');
+    return transferFail(e);
+  }
+}
+
+export async function copyDatabaseAction(input: {
+  database: string;
+  to: string;
+  mode: CopyMode;
+  createDatabase: boolean;
+  dropExisting: boolean;
+  keepAutoIncrement: boolean;
+  dryRun: boolean;
+}): Promise<TransferResult> {
+  const parsed = z
+    .object({
+      database: z.string().min(1).max(64),
+      to: dbName,
+      mode: z.enum(['structure', 'data', 'both']),
+      createDatabase: z.boolean(),
+      dropExisting: z.boolean(),
+      keepAutoIncrement: z.boolean(),
+      dryRun: z.boolean(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid input' };
+  const { database, to, dryRun, ...opts } = parsed.data;
+  try {
+    await checkSource(database);
+    if (to === database) return { ok: false, error: 'Choose a different target database' };
+    if (SYSTEM_SCHEMAS.has(to.toLowerCase())) return { ok: false, error: `"${to}" is a reserved schema name` };
+    const res = await copyDatabase(database, to, opts, dryRun);
+    if (!dryRun) revalidatePath('/', 'layout');
+    return shape(res, dryRun);
+  } catch (e) {
+    if (!dryRun) revalidatePath('/', 'layout');
+    return transferFail(e);
   }
 }
