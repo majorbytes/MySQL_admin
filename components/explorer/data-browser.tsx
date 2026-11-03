@@ -1,8 +1,13 @@
 'use client';
+import { useMemo, useState } from 'react';
 import {
-  AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown,
-  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, KeyRound, RefreshCw,
+  AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, KeyRound, Pencil, Plus, RefreshCw, Trash2, X,
 } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { RowDialog } from '@/components/rows/row-dialog';
+import { DeleteRowsDialog } from '@/components/rows/delete-rows-dialog';
+import { keyFromCells, keyId, type RowKey } from '@/lib/rows/client';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -33,6 +38,39 @@ export function DataBrowser({ database, structure }: Props) {
   const pkIdx = primaryKey.map((k) => columns.findIndex((c) => c.name === k));
   const hasPkKey = pkIdx.length > 0 && pkIdx.every((i) => i >= 0);
 
+  // Row editing: tables with a primary key only (the key identifies the row)
+  const editable = structure.table.kind === 'table' && primaryKey.length > 0;
+  const [selected, setSelected] = useState<Map<string, RowKey>>(new Map());
+  const [dialog, setDialog] = useState<{ kind: 'edit'; key: RowKey } | { kind: 'insert' } | { kind: 'delete' } | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const viewKey = JSON.stringify(state);
+  const [selectionView, setSelectionView] = useState(viewKey);
+  if (selectionView !== viewKey) {
+    // page/sort/filter changed: the selected rows are no longer on screen
+    setSelectionView(viewKey);
+    setSelected(new Map());
+  }
+  const rowKeys = useMemo(
+    () => (editable && data ? data.rows.map((r) => keyFromCells(structure, r)) : []),
+    [editable, data, structure],
+  );
+  const selectableOnPage = rowKeys.filter((k): k is RowKey => !!k);
+  const allSelected = selectableOnPage.length > 0 && selectableOnPage.every((k) => selected.has(keyId(k)));
+  const someSelected = selectableOnPage.some((k) => selected.has(keyId(k)));
+  const toggleRow = (k: RowKey, on: boolean) =>
+    setSelected((m) => {
+      const next = new Map(m);
+      if (on) next.set(keyId(k), k);
+      else next.delete(keyId(k));
+      return next;
+    });
+  const toggleAll = (on: boolean) => setSelected(on ? new Map(selectableOnPage.map((k) => [keyId(k), k])) : new Map());
+  const done = (message: string) => {
+    setDialog(null);
+    setSelected(new Map());
+    setFlash(message);
+  };
+
   const toggleSort = (col: string) => {
     if (state.sort !== col) setState({ sort: col, dir: 'asc', page: 1 });
     else if (state.dir === 'asc') setState({ dir: 'desc', page: 1 });
@@ -43,10 +81,32 @@ export function DataBrowser({ database, structure }: Props) {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <FilterBar columns={columns} filters={state.filters} onChange={(filters) => setState({ filters, page: 1 })} />
-        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} aria-label="Refresh rows">
-          <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden />
-        </Button>
+        <div className="flex items-center gap-2">
+          {editable && selected.size > 0 && (
+            <Button variant="destructive" size="sm" onClick={() => setDialog({ kind: 'delete' })}>
+              <Trash2 className="mr-1 h-4 w-4" aria-hidden /> Delete {selected.size}
+            </Button>
+          )}
+          {editable && (
+            <Button variant="outline" size="sm" onClick={() => setDialog({ kind: 'insert' })}>
+              <Plus className="mr-1 h-4 w-4" aria-hidden /> Insert row
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} aria-label="Refresh rows">
+            <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden />
+          </Button>
+        </div>
       </div>
+
+      {flash && (
+        <div role="status" className="flex items-center gap-2 rounded-md border border-emerald-600/30 bg-emerald-500/10 px-3 py-2 text-sm">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+          <span className="flex-1">{flash}</span>
+          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setFlash(null)} aria-label="Dismiss">
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      )}
 
       {primaryKey.length === 0 && structure.table.kind === 'table' && (
         <p className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-500">
@@ -74,6 +134,16 @@ export function DataBrowser({ database, structure }: Props) {
           <caption className="sr-only">Rows of {structure.table.name}. Column headers are sortable.</caption>
           <thead>
             <tr>
+              {editable && (
+                <th scope="col" className="sticky top-0 left-0 z-20 w-16 border-b bg-muted px-3">
+                  <Checkbox
+                    checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+                    onCheckedChange={(v) => toggleAll(v === true)}
+                    disabled={!selectableOnPage.length}
+                    aria-label="Select all rows on this page"
+                  />
+                </th>
+              )}
               {columns.map((c) => {
                 const sorted = state.sort === c.name ? state.dir : null;
                 const Icon = sorted === 'asc' ? ArrowUp : sorted === 'desc' ? ArrowDown : ArrowUpDown;
@@ -105,6 +175,7 @@ export function DataBrowser({ database, structure }: Props) {
             {isPending ? (
               Array.from({ length: 10 }, (_, r) => (
                 <tr key={r}>
+                  {editable && <td className="border-b px-3 py-2" />}
                   {columns.map((c) => (
                     <td key={c.name} className="border-b px-3 py-2"><Skeleton className="h-4 w-24" /></td>
                   ))}
@@ -112,13 +183,44 @@ export function DataBrowser({ database, structure }: Props) {
               ))
             ) : data && data.rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-12 text-center text-muted-foreground">
+                <td colSpan={columns.length + (editable ? 1 : 0)} className="px-3 py-12 text-center text-muted-foreground">
                   {state.filters.length ? 'No rows match the current filters.' : 'This table is empty.'}
                 </td>
               </tr>
             ) : (
-              data?.rows.map((row, r) => (
-                <tr key={hasPkKey ? pkIdx.map((i) => JSON.stringify(row[i])).join('\u0000') : r} className="hover:bg-muted/40">
+              data?.rows.map((row, r) => {
+                const key = rowKeys[r] ?? null;
+                const isSelected = !!key && selected.has(keyId(key));
+                return (
+                <tr
+                  key={hasPkKey ? pkIdx.map((i) => JSON.stringify(row[i])).join('\u0000') : r}
+                  className={cn('group hover:bg-muted/40', isSelected && 'bg-primary/10 hover:bg-primary/15')}
+                  onDoubleClick={key ? () => setDialog({ kind: 'edit', key }) : undefined}
+                  aria-selected={editable ? isSelected : undefined}
+                >
+                  {editable && (
+                    <td className="sticky left-0 z-[5] w-16 whitespace-nowrap border-b bg-background px-3 py-1 group-hover:bg-muted">
+                      <div className="flex items-center gap-1">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={(v) => key && toggleRow(key, v === true)}
+                          disabled={!key}
+                          aria-label={`Select row ${r + 1}`}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          disabled={!key}
+                          onClick={() => key && setDialog({ kind: 'edit', key })}
+                          aria-label={`Edit row ${r + 1}`}
+                          title="Edit (or double-click the row)"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </td>
+                  )}
                   {row.map((cell, i) => (
                     <td
                       key={columns[i]?.name ?? i}
@@ -131,11 +233,22 @@ export function DataBrowser({ database, structure }: Props) {
                     </td>
                   ))}
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
+
+      {dialog?.kind === 'insert' && (
+        <RowDialog database={database} structure={structure} onClose={() => setDialog(null)} onSaved={done} />
+      )}
+      {dialog?.kind === 'edit' && (
+        <RowDialog database={database} structure={structure} rowKey={dialog.key} onClose={() => setDialog(null)} onSaved={done} />
+      )}
+      {dialog?.kind === 'delete' && (
+        <DeleteRowsDialog database={database} structure={structure} keys={[...selected.values()]} onClose={() => setDialog(null)} onDeleted={done} />
+      )}
 
       <Pagination
         page={state.page}

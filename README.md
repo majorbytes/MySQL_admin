@@ -11,6 +11,7 @@ A modern phpMyAdmin replacement for MySQL and MariaDB, built with Next.js (App R
 | 3. Table explorer | ✅ | ✅ Sidebar, browse (filter/sort/paginate), structure |
 | 4. Schema editor | ✅ `alterTableAction` (structured ops → DDL, lock-wait timeout) | ✅ Add/edit/drop columns, add/drop indexes, add primary key, live SQL preview, ALGORITHM/LOCK |
 | 5. Import / export | ✅ Streaming export (`/api/export`), upload-then-run import with NDJSON progress | ✅ Import/Export page (SQL & CSV, mapping preview, progress, cancel), table export buttons (respect Browse filters) |
+| Row editing | ✅ `app/actions/rows.ts` (prepared statements, optimistic conflict check) | ✅ Insert / edit / duplicate / delete in Browse (tables with a primary key) |
 
 ## Settings
 
@@ -131,6 +132,7 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **Theme**: dark by default; the toggle (sidebar / connect page) cycles dark → light → system and is remembered per browser.
 - **Export**: streams from a `START TRANSACTION WITH CONSISTENT SNAPSHOT` connection straight into the HTTP response (optionally through gzip), so memory stays flat. SQL dumps use UTC for TIMESTAMPs (recorded in the dump header), skip generated columns in INSERTs, strip view DEFINERs, and keep JSON/BLOB/BIT/spatial values byte-exact. CSV writes binary values as `0x…` hex and NULL as `\N` by default.
 - **Import**: the file is uploaded to `UPLOAD_DIR` first, then executed from disk on a dedicated connection while NDJSON progress streams back. SQL files are split incrementally (quotes, comments, `/*!…*/`, and mysqldump's `DELIMITER`); `.gz` is detected by content. CSV imports insert in 500-row batches, optionally in one transaction (roll back on any error), decode `0x…` hex into binary columns, and report the exact file line of a failing row.
+- **Row editing**: only for tables with a primary key (the key identifies the row). The editor loads the full row from the server (never the truncated grid values), runs prepared statements (`execute`, real placeholders), and adds `col <=> original` guards for the columns you changed, so a row someone else modified in the meantime is reported as a conflict instead of being overwritten. MariaDB's `LONGTEXT … CHECK (json_valid())` columns are recognized as JSON.
 - Next.js 16: request interception lives in `proxy.ts` (formerly `middleware.ts`).
 
 ## Project layout

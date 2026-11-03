@@ -143,9 +143,7 @@ export async function* runSqlImport(o: Common & Extract<ImportRun, { kind: 'sql'
   }
 }
 
-/** Columns whose CSV values may be 0x-hex (as written by our CSV export) and must be decoded to bytes. */
-export const isBinaryType = (dataType: string) =>
-  /^(tiny|medium|long)?blob$|^(var)?binary$|^bit$|^(geometry|point|linestring|polygon|multipoint|multilinestring|multipolygon|geometrycollection|geomcollection)$/i.test(dataType);
+export { isBinaryType } from '@/lib/rows/column-kinds';
 
 const HEX = /^0x([0-9a-f]{2})*$/i;
 

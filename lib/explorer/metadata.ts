@@ -79,6 +79,20 @@ export async function getTableStructure(database: string, table: string): Promis
       generationExpression: str(r.generationExpression) || null,
     }));
 
+    // MariaDB stores JSON as LONGTEXT + CHECK (json_valid(col)); report those columns as json
+    if (columns.some((col) => col.dataType === 'longtext')) {
+      try {
+        const [checks] = await c.query<RowDataPacket[]>(
+          'SELECT CHECK_CLAUSE AS clause FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = ? AND TABLE_NAME = ?',
+          [database, summary.name],
+        );
+        const jsonCols = new Set(checks.map((r) => /^json_valid\(`((?:[^`]|``)+)`\)$/i.exec(String(r.clause).trim())?.[1]?.replace(/``/g, '`')));
+        for (const col of columns) if (col.dataType === 'longtext' && jsonCols.has(col.name)) col.dataType = 'json';
+      } catch {
+        // MySQL's CHECK_CONSTRAINTS has no TABLE_NAME column (and MySQL has a native JSON type anyway)
+      }
+    }
+
     const [iRows] = await c.query<RowDataPacket[]>(INDEXES_SQL, [database, summary.name]);
     const byName = new Map<string, IndexInfo>();
     for (const r of iRows) {
