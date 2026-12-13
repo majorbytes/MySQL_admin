@@ -272,6 +272,9 @@ export function DatabaseStructure({ database, tables }: { database: string; tabl
             <Input id="new-cols" type="number" min={1} max={100} value={newCols} onChange={(e) => setNewCols(e.target.value)} className="h-8 w-24" />
           </div>
           <Button type="submit" size="sm" disabled={!newName.trim()}>Create</Button>
+          <Link href={`/db/${enc(database)}/create-view`} className="pma-link ml-auto inline-flex items-center gap-1 self-center text-sm">
+            <Eye className="h-4 w-4" aria-hidden /> Create view
+          </Link>
         </form>
       </Panel>
 

@@ -29,9 +29,10 @@ export interface ColumnMeta {
 export type QueryEvent =
   | { type: 'start'; queryId: string; statements: number }
   | { type: 'statement'; index: number; sql: string }
-  | { type: 'columns'; index: number; columns: ColumnMeta[] }
-  | { type: 'rows'; index: number; rows: CellValue[][] }
-  | { type: 'resultset'; index: number; rowCount: number; truncated: boolean; elapsedMs: number }
+  // `set`: 0-based result set of the statement (a CALL can return several)
+  | { type: 'columns'; index: number; set?: number; columns: ColumnMeta[] }
+  | { type: 'rows'; index: number; set?: number; rows: CellValue[][] }
+  | { type: 'resultset'; index: number; set?: number; rowCount: number; truncated: boolean; elapsedMs: number }
   | {
       type: 'ok';
       index: number;

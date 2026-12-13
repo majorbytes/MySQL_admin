@@ -37,6 +37,9 @@ const host = process.env.APP_HOST || '0.0.0.0';
 let cmd;
 let args;
 const env = { ...process.env, PORT: port, HOSTNAME: host };
+// The standalone server changes into .next/standalone (wiped by every build): keep the settings
+// store (bookmarks, Designer layouts) next to the project instead.
+env.DATA_DIR = path.resolve(root, process.env.DATA_DIR || 'data');
 
 if (mode === 'dev') {
   cmd = process.execPath;

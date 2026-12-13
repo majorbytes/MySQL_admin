@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import {
   Activity, ArrowDownToLine, Braces, CircleHelp, Clock, Zap, ArrowUpFromLine, Columns3, Database, Eye, FileCode2, Gauge, ListTree, PencilRuler,
-  Plus, Search, Server, Settings2, SlidersHorizontal, SquareTerminal, Table2, Users, Wrench,
+  Plus, Search, Server, Settings2, SlidersHorizontal, SquareTerminal, Table2, Users, Workflow, Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -37,12 +37,14 @@ function databaseTabs(db: string): Tab[] {
   return [
     { label: 'Structure', href: b, icon: ListTree },
     { label: 'SQL', href: `${b}/sql`, icon: SquareTerminal },
+    { label: 'Search', href: `${b}/search`, icon: Search },
     { label: 'Export', href: `${b}/export`, icon: ArrowUpFromLine },
     { label: 'Import', href: `${b}/import`, icon: ArrowDownToLine },
     { label: 'Operations', href: `${b}/operations`, icon: Wrench },
     { label: 'Routines', href: `${b}/routines`, icon: Braces },
     { label: 'Events', href: `${b}/events`, icon: Clock },
     { label: 'Triggers', href: `${b}/triggers`, icon: Zap },
+    { label: 'Designer', href: `${b}/designer`, icon: Workflow },
     { label: 'New table', href: `${b}/create-table`, icon: Plus },
   ];
 }

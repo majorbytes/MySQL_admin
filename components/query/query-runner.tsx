@@ -18,6 +18,7 @@ import { loadDraft, loadHistory, pushHistory, saveDraft, type HistoryEntry } fro
 import { SqlEditor } from './sql-editor';
 import { StatementResult } from './statement-result';
 import { HelpTip } from '@/components/help/help-tip';
+import { Bookmarks } from './bookmarks';
 
 const MAX_ROWS = [100, 500, 1_000, 5_000] as const;
 const TIMEOUTS = [
@@ -83,24 +84,32 @@ export function QueryRunner({ database, draftKey, initialSql = '', schema, defau
     [database, readOnly, maxRows, timeoutMs, stopOnError, run],
   );
 
+  /** Runs text, asking first when it contains statements that change many rows. */
+  const runText = useCallback(
+    (text: string) => {
+      if (running || !text) return;
+      let statements: string[] = [];
+      try {
+        statements = splitStatements(text);
+      } catch {
+        // Let the server report the parse error
+      }
+      const dangerous = readOnly ? [] : findDangerous(statements);
+      if (dangerous.length) setConfirm({ sql: text, statements: dangerous });
+      else start(text);
+    },
+    [running, readOnly, start],
+  );
+
   const execute = useCallback(() => {
     if (running) return;
     // Run only the selection if there is one, otherwise the whole editor
     const view = editorRef.current?.view;
     const sel = view?.state.selection.main;
     const text = (sel && !sel.empty ? view!.state.sliceDoc(sel.from, sel.to) : sql).trim();
-    if (!text) return;
+    runText(text);
+  }, [running, sql, runText]);
 
-    let statements: string[] = [];
-    try {
-      statements = splitStatements(text);
-    } catch {
-      // Let the server report the parse error
-    }
-    const dangerous = readOnly ? [] : findDangerous(statements);
-    if (dangerous.length) setConfirm({ sql: text, statements: dangerous });
-    else start(text);
-  }, [running, sql, readOnly, start]);
 
   // CodeMirror's keymap captures the handler once; route through a ref so it always sees fresh state
   const executeRef = useRef(execute);
@@ -203,6 +212,17 @@ export function QueryRunner({ database, draftKey, initialSql = '', schema, defau
           </Select>
         </div>
 
+        <Bookmarks
+          database={database}
+          sql={sql}
+          disabled={running}
+          onLoad={setSql}
+          onRun={(text) => {
+            setSql(text);
+            runText(text.trim());
+          }}
+        />
+
         <Select
           value=""
           onValueChange={(v) => {
@@ -256,7 +276,7 @@ export function QueryRunner({ database, draftKey, initialSql = '', schema, defau
           </p>
         )}
         {state.statements.map((r) => (
-          <StatementResult key={r.index} result={r} showSql={state.statements.length > 1 || r.status === 'error'} />
+          <StatementResult key={`${r.index}:${r.set}`} result={r} showSql={state.statements.length > 1 || r.status === 'error'} />
         ))}
         {state.status === 'cancelled' && (
           <p className="text-sm text-muted-foreground">Query cancelled.</p>

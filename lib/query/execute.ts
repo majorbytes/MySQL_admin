@@ -7,6 +7,9 @@ import { serializeCell, toColumnMeta } from './serialize';
 import type { CellValue, QueryEvent } from './types';
 
 const BATCH = 200;
+/** Rows buffered from the socket before it is paused, and the level at which it resumes. */
+const QUEUE_HIGH = 2000;
+const QUEUE_LOW = 200;
 const ER_QUERY_INTERRUPTED = 1317;
 
 export interface RunOptions {
@@ -98,43 +101,84 @@ export async function* runBatch(o: RunOptions): AsyncGenerator<QueryEvent, void,
       }, o.timeoutMs);
 
       try {
+        // Events (not .stream()) so each result set of a CALL keeps its own columns: mysql2 emits
+        // 'fields' once per set, in order with that set's rows. A small queue + pause/resume keeps
+        // backpressure (the socket stops being read while the client is slow).
         const q = conn.query({ sql, rowsAsArray: true });
-        let fields: FieldPacket[] | undefined;
-        q.on('fields', (f?: FieldPacket[]) => {
-          if (f) fields = f;
-        });
+        const c = conn;
+        type Item =
+          | { kind: 'fields'; fields: FieldPacket[] }
+          | { kind: 'row'; row: unknown[] }
+          | { kind: 'header'; header: ResultSetHeader }
+          | { kind: 'error'; err: unknown }
+          | { kind: 'end' };
+        const queue: Item[] = [];
+        let wake: (() => void) | null = null;
+        let paused = false;
+        const push = (it: Item) => {
+          queue.push(it);
+          if (queue.length >= QUEUE_HIGH && !paused) {
+            paused = true;
+            c.pause();
+          }
+          const w = wake;
+          wake = null;
+          w?.();
+        };
+        q.on('fields', (f?: FieldPacket[]) => f && push({ kind: 'fields', fields: f }));
+        q.on('result', (r: unknown) => push(Array.isArray(r) ? { kind: 'row', row: r } : { kind: 'header', header: r as ResultSetHeader }));
+        q.on('error', (err: unknown) => push({ kind: 'error', err }));
+        q.on('end', () => push({ kind: 'end' }));
 
+        let set = -1;
         let header: ResultSetHeader | undefined;
-        let sentColumns = false;
         let rowCount = 0;
         let batch: CellValue[][] = [];
+        const finishSet = (): QueryEvent[] => {
+          const out: QueryEvent[] = [];
+          if (set < 0) return out;
+          if (batch.length) out.push({ type: 'rows', index, set, rows: batch });
+          out.push({ type: 'resultset', index, set, rowCount, truncated: rowCount > o.maxRows, elapsedMs: elapsed() });
+          batch = [];
+          rowCount = 0;
+          return out;
+        };
 
-        // While suspended at `yield`, the stream stops being read → socket paused (backpressure)
-        for await (const item of q.stream({ highWaterMark: 256 }) as AsyncIterable<unknown>) {
-          if (!Array.isArray(item)) {
-            header = item as ResultSetHeader;
+        for (;;) {
+          if (!queue.length) {
+            await new Promise<void>((r) => (wake = r));
             continue;
           }
-          if (!sentColumns && fields) {
-            yield { type: 'columns', index, columns: toColumnMeta(fields) };
-            sentColumns = true;
+          const it = queue.shift()!;
+          if (paused && queue.length <= QUEUE_LOW) {
+            paused = false;
+            c.resume();
+          }
+          if (it.kind === 'error') throw it.err;
+          if (it.kind === 'end') break;
+          if (it.kind === 'header') {
+            header = it.header;
+            continue;
+          }
+          if (it.kind === 'fields') {
+            for (const e of finishSet()) yield e;
+            set++;
+            yield { type: 'columns', index, set, columns: toColumnMeta(it.fields) };
+            continue;
           }
           rowCount++;
           if (rowCount <= o.maxRows) {
-            batch.push(item.map(serializeCell));
+            batch.push(it.row.map(serializeCell));
             if (batch.length >= BATCH) {
-              yield { type: 'rows', index, rows: batch };
+              yield { type: 'rows', index, set, rows: batch };
               batch = [];
             }
           }
           // beyond maxRows: keep draining (to count + keep session usable); timeout still applies
         }
 
-        const resultFields = fields as FieldPacket[] | undefined;
-        if (resultFields) {
-          if (!sentColumns) yield { type: 'columns', index, columns: toColumnMeta(resultFields) };
-          if (batch.length) yield { type: 'rows', index, rows: batch };
-          yield { type: 'resultset', index, rowCount, truncated: rowCount > o.maxRows, elapsedMs: elapsed() };
+        if (set >= 0) {
+          for (const e of finishSet()) yield e;
         } else if (header) {
           yield {
             type: 'ok',

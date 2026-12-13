@@ -22,6 +22,7 @@ import type { CellValue } from '@/lib/query/types';
 import { quoteId, quoteString } from '@/lib/schema/ddl';
 import { FilterBar } from './filter-bar';
 import { CellView } from './cell-view';
+import { isBinaryType } from '@/lib/rows/column-kinds';
 import { HelpTip } from '@/components/help/help-tip';
 
 const enc = encodeURIComponent;
@@ -324,7 +325,14 @@ export function DataBrowser({ database, structure }: { database: string; structu
                     )}
                     {row.map((cell, i) => (
                       <td key={columns[i]?.name ?? i} className={cn('max-w-[28rem] truncate whitespace-nowrap', columns[i] && isNumericType(columns[i].dataType) && 'text-right')}>
-                        <CellView value={cell} />
+                        <CellView
+                          value={cell}
+                          blobHref={
+                            key && columns[i] && isBinaryType(columns[i].dataType) && cell !== null && typeof cell === 'object' && '$binary' in cell
+                              ? `/api/blob?db=${enc(database)}&table=${enc(table)}&column=${enc(columns[i].name)}&key=${enc(JSON.stringify(key))}`
+                              : undefined
+                          }
+                        />
                       </td>
                     ))}
                   </tr>

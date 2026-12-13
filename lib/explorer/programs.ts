@@ -130,3 +130,33 @@ export async function showCreate(database: string, kind: ProgramKind, name: stri
     }
   });
 }
+
+/** An existing view's definition, for the Edit view form. */
+export async function getViewDefinition(database: string, name: string) {
+  return withConnection(null, async (c) => {
+    const [[r]] = await c.query<RowDataPacket[]>(
+      'SELECT VIEW_DEFINITION AS body, CHECK_OPTION AS chk, SECURITY_TYPE AS sec, DEFINER AS definer FROM information_schema.VIEWS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
+      [database, name],
+    );
+    if (!r) return null;
+    let algorithm: 'UNDEFINED' | 'MERGE' | 'TEMPTABLE' = 'UNDEFINED';
+    try {
+      const [[s]] = await c.query<RowDataPacket[]>(`SHOW CREATE VIEW ${quoteId(database)}.${quoteId(name)}`);
+      const m = /ALGORITHM=(UNDEFINED|MERGE|TEMPTABLE)/i.exec(str(s?.['Create View']));
+      if (m) algorithm = m[1].toUpperCase() as typeof algorithm;
+    } catch {
+      /* keep UNDEFINED */
+    }
+    const chk = str(r.chk).toUpperCase();
+    return {
+      name,
+      orReplace: true,
+      algorithm,
+      definer: definerText(r.definer),
+      security: str(r.sec) === 'INVOKER' ? ('INVOKER' as const) : ('DEFINER' as const),
+      columns: '',
+      select: str(r.body),
+      checkOption: chk === 'CASCADED' || chk === 'LOCAL' ? (chk as 'CASCADED' | 'LOCAL') : ('NONE' as const),
+    };
+  });
+}

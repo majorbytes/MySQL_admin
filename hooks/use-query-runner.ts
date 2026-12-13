@@ -6,6 +6,8 @@ import type { CellValue, ColumnMeta, QueryEvent } from '@/lib/query/types';
 
 export interface StatementResult {
   index: number;
+  /** Result set number within the statement (a CALL can return several); 0 for the first. */
+  set: number;
   sql: string;
   status: 'running' | 'resultset' | 'ok' | 'error';
   columns?: ColumnMeta[];
@@ -66,23 +68,34 @@ export function useQueryRunner() {
 
   const apply = (e: QueryEvent) => {
     const s = live.current;
-    const find = (i: number) => s.statements.find((x) => x.index === i);
+    const find = (i: number, set = 0) => s.statements.find((x) => x.index === i && x.set === set);
+    // Result set 2, 3… of a CALL becomes its own block right after the previous one
+    const findOrAddSet = (i: number, set = 0) => {
+      const hit = find(i, set);
+      if (hit || set === 0) return hit;
+      const first = find(i, 0);
+      if (!first) return undefined;
+      const st: StatementResult = { index: i, set, sql: `${first.sql}  -- result set ${set + 1}`, status: 'running', rows: [] };
+      const at = s.statements.findLastIndex((x) => x.index === i) + 1;
+      s.statements.splice(at, 0, st);
+      return st;
+    };
     switch (e.type) {
       case 'statement':
-        s.statements.push({ index: e.index, sql: e.sql, status: 'running', rows: [] });
+        s.statements.push({ index: e.index, set: 0, sql: e.sql, status: 'running', rows: [] });
         break;
       case 'columns': {
-        const st = find(e.index);
+        const st = findOrAddSet(e.index, e.set);
         if (st) st.columns = e.columns;
         break;
       }
       case 'rows': {
-        const st = find(e.index);
+        const st = find(e.index, e.set);
         if (st) for (const r of e.rows) st.rows.push(r);
         break;
       }
       case 'resultset': {
-        const st = find(e.index);
+        const st = find(e.index, e.set);
         if (st) Object.assign(st, { status: 'resultset', rowCount: e.rowCount, truncated: e.truncated, elapsedMs: e.elapsedMs });
         break;
       }

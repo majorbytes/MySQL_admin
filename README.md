@@ -6,8 +6,11 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 
 **Features**
 
-- Browse, sort, filter, search, insert, edit, copy and delete rows
-- SQL editor with autocomplete, streamed results, cancel, read-only mode and history
+- Browse, sort, filter, search, insert, edit, copy and delete rows; BLOB downloads and image thumbnails
+- Database-wide search (any/all words, phrase or regular expression, live progress)
+- Designer: drag-and-drop diagram of tables and foreign keys, exportable as SVG, PNG or PDF
+- Create and edit views
+- SQL editor with autocomplete, streamed results (every result set of a CALL), cancel, read-only mode, history and bookmarks (saved queries, private or shared)
 - phpMyAdmin-style table Structure tab: Change / Drop / Primary / Unique / Index / Fulltext per column, "With selected", index list with Edit/Drop, all with a live SQL preview
 - Relation view: add, edit and drop foreign keys (ON DELETE / ON UPDATE), see which tables reference a table, with plain-language explanations of the server's foreign key errors
 - Create, rename, copy and drop databases; rename, move, copy, empty and drop tables
@@ -78,6 +81,7 @@ All settings live in a `.env` file in the project root (copy `.env.example`):
 | `INSECURE_COOKIES` | `false` | Set `true` only if you browse the app over plain `http://` (no TLS) |
 | `MAX_IMPORT_MB` | `1024` | Largest file accepted by Import |
 | `UPLOAD_DIR` | system temp dir | Where uploads wait until they're imported (deleted afterwards, or after 1 hour) |
+| `DATA_DIR` | `./data` (Docker: `app-data` volume at `/app/data`) | MySQL Admin's own settings store (`store.json`): bookmarks and Designer layouts, per database server. No passwords |
 
 Real environment variables (e.g. from systemd) override values in `.env`.
 
@@ -163,7 +167,7 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **Schema editor**: the browser sends structured operations, never raw DDL; the server validates them against the live schema and builds the `ALTER TABLE` with the same pure builder the preview uses (`lib/schema/ddl.ts`). `CHANGE COLUMN` restates every attribute (default, collation, `ON UPDATE`, comment) so renames don't silently drop them. DDL runs with `lock_wait_timeout = 10` so it fails fast instead of queueing behind open transactions.
 - **Layout (phpMyAdmin workflow)**: a resizable navigation panel (Home / Log out / SQL / theme / reload, Recent tables, expandable database → table tree) and a main frame with the breadcrumb bar (`Server » Database » Table`) and the tab row for that level. Tabs are routes, so every view is linkable and the back button works:
   - Server: `/server` (info), `/server/databases`, `sql`, `status` (+ `processes`, `all`), `users` (+ `new`, `edit`), `export`, `import`, `variables`
-  - Database: `/db/:db` (Structure), `sql`, `export`, `import`, `operations`, `routines`, `events`, `triggers`, `create-table`
+  - Database: `/db/:db` (Structure), `sql`, `search`, `export`, `import`, `operations`, `routines`, `events`, `triggers`, `designer`, `create-table`, `create-view`
   - Table: `/db/:db/tables/:t` (Browse), `structure` (+ `relation`), `sql`, `search`, `insert`, `export`, `import`, `operations`, `triggers`
 - **Operations** (empty/drop/rename/copy/maintenance/create table/create & drop database) send names and options, never DDL; the server checks them against the live schema and builds the statements. Destructive ones show the exact SQL in a confirmation first, like phpMyAdmin.
 - **Theme**: dark by default; a pmahomme-like light theme is available (toggle in the navigation panel, or Server info → Appearance) and is remembered per browser.
@@ -171,6 +175,8 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **Import**: the file is uploaded to `UPLOAD_DIR` first, then executed from disk on a dedicated connection while NDJSON progress streams back. SQL files are split incrementally (quotes, comments, `/*!…*/`, and mysqldump's `DELIMITER`); `.gz` is detected by content. CSV imports insert in 500-row batches, optionally in one transaction (roll back on any error), decode `0x…` hex into binary columns, and report the exact file line of a failing row.
 - **Row editing**: only for tables with a primary key (the key identifies the row). The editor loads the full row from the server (never the truncated grid values), runs prepared statements (`execute`, real placeholders), and adds `col <=> original` guards for the columns you changed, so a row someone else modified in the meantime is reported as a conflict instead of being overwritten. MariaDB's `LONGTEXT … CHECK (json_valid())` columns are recognized as JSON.
 - **User accounts**: the browser sends account names, privilege names and options, never SQL. The server checks privilege names against the columns of `mysql.user` / `mysql.db` on that server, compares the wanted privileges with the current ones and builds only the needed `GRANT` / `REVOKE`. Every change is a dry run first, so the confirmation shows the exact statements; passwords appear as `***` everywhere. Statements run on a dedicated connection with `NO_BACKSLASH_ESCAPES` cleared so escaped literals mean what they say. You can't drop, lock or rename the account you are logged in with. Dynamic privileges, roles and column-level privileges are left untouched.
+- **Settings store** (`lib/store/app-store.ts`): phpMyAdmin keeps bookmarks and Designer coordinates in a configuration database; MySQL Admin keeps them in a JSON file under `DATA_DIR`, keyed by a hash of the database server's host and port, written atomically and serialized in-process. Bookmarks record the MySQL account that created them; shared ones are visible to every account on that server, and only the creator can delete them.
+- **BLOBs** (`/api/blob`): a value is fetched by the row's primary key (tables with one), up to 64 MB. Only PNG/JPEG/GIF/WebP/BMP (recognized by their bytes) may be shown inline; everything else downloads as an attachment, with `nosniff` and a sandboxing CSP.
 - Next.js 16: request interception lives in `proxy.ts` (formerly `middleware.ts`).
 
 ## Project layout

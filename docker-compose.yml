@@ -9,6 +9,9 @@ services:
       HOSTNAME: 0.0.0.0
     ports:
       - "${APP_PORT:-3000}:${APP_PORT:-3000}"
+    volumes:
+      # Bookmarks and Designer layouts (DATA_DIR); survives rebuilds
+      - app-data:/app/data
     extra_hosts:
       # Lets the container reach a MySQL server running on the host as "host.docker.internal"
       - "host.docker.internal:host-gateway"
@@ -25,4 +28,5 @@ services:
       - mysql-data:/var/lib/mysql
 
 volumes:
+  app-data:
   mysql-data:
