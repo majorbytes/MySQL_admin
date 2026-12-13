@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import {
-  CheckCircle2, ChevronDown, CornerLeftUp, KeyRound, ListPlus, Pencil, Plus, Printer, Trash2, X,
+  CheckCircle2, ChevronDown, CornerLeftUp, KeyRound, Link2, ListPlus, Pencil, Plus, Printer, Trash2, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -311,6 +311,7 @@ export function SchemaEditor({ database, structure, dialect }: { database: strin
                           isPk={pk.has(c.name)}
                           onIndex={(k) => indexOn(k, [c.name])}
                           distinctHref={`${tableUrl}/sql?sql=${enc(distinctSql(c.name))}`}
+                          relationHref={`${tableUrl}/structure/relation?column=${enc(c.name)}`}
                         />
                       </span>
                     </td>
@@ -369,6 +370,9 @@ export function SchemaEditor({ database, structure, dialect }: { database: strin
           <button type="button" className={link} onClick={() => window.print()}>
             <Printer className="h-3.5 w-3.5" aria-hidden /> Print
           </button>
+          <Link href={`${tableUrl}/structure/relation`} className={link}>
+            <Link2 className="h-3.5 w-3.5" aria-hidden /> Relation view
+          </Link>
           <form
             className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
@@ -502,12 +506,14 @@ function MoreMenu({
   isPk,
   onIndex,
   distinctHref,
+  relationHref,
 }: {
   column: ColumnInfo;
   hasPk: boolean;
   isPk: boolean;
   onIndex: (k: IndexKind) => void;
   distinctHref: string;
+  relationHref: string;
 }) {
   const item =
     'flex cursor-default items-center justify-between gap-4 rounded px-2 py-1 text-[13px] outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-accent';
@@ -529,6 +535,9 @@ function MoreMenu({
           <DropdownMenu.Item className={item} disabled={!SPATIAL_OK.test(c.dataType)} onSelect={() => onIndex('SPATIAL')}>Spatial</DropdownMenu.Item>
           <DropdownMenu.Item className={item} disabled={!FULLTEXT_OK.test(c.dataType)} onSelect={() => onIndex('FULLTEXT')}>Fulltext</DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item asChild className={item}>
+            <Link href={relationHref}>Foreign key…</Link>
+          </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={item}>
             <Link href={distinctHref}>Distinct values</Link>
           </DropdownMenu.Item>

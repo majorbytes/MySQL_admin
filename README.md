@@ -9,6 +9,7 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 - Browse, sort, filter, search, insert, edit, copy and delete rows
 - SQL editor with autocomplete, streamed results, cancel, read-only mode and history
 - phpMyAdmin-style table Structure tab: Change / Drop / Primary / Unique / Index / Fulltext per column, "With selected", index list with Edit/Drop, all with a live SQL preview
+- Relation view: add, edit and drop foreign keys (ON DELETE / ON UPDATE), see which tables reference a table, with plain-language explanations of the server's foreign key errors
 - Create, rename, copy and drop databases; rename, move, copy, empty and drop tables
 - Streaming SQL/CSV export and import (with column mapping and progress), even for large databases
 - User accounts like phpMyAdmin: add users, edit global / database / table privileges as checkbox grids, change passwords, lock/unlock, rename and remove accounts
@@ -55,7 +56,7 @@ Then open `http://<server>:<APP_PORT>` and sign in with a MySQL or MariaDB accou
 | 1. Connection management | ✅ | ✅ Connect form → server home |
 | 2. Query runner | ✅ Streaming `/api/query` + cancel action | ✅ SQL editor (autocomplete, Ctrl+Enter, run selection), streamed results, cancel, destructive-statement confirm, history |
 | 3. Table explorer | ✅ | ✅ Navigation tree, phpMyAdmin-style Browse (Edit/Copy/Delete links, page/rows/sort-by-key bar), Search (query by example), structure |
-| 4. Schema editor | ✅ `alterTableAction` (structured ops → DDL, lock-wait timeout) | ✅ phpMyAdmin-style Structure tab: Change/Drop/index links per column, With selected, add column at a position, index list with Edit/Drop, table information, live SQL preview, ALGORITHM/LOCK |
+| 4. Schema editor | ✅ `alterTableAction` (structured ops → DDL, lock-wait timeout) | ✅ phpMyAdmin-style Structure tab: Change/Drop/index links per column, With selected, add column at a position, index list with Edit/Drop, table information, Relation view (foreign keys), live SQL preview, ALGORITHM/LOCK |
 | 5. Import / export | ✅ Streaming export (`/api/export`), upload-then-run import with NDJSON progress | ✅ Server / database / table Export and Import tabs (SQL & CSV, mapping preview, progress, cancel; table export can use the Browse filters) |
 | Operations | ✅ `app/actions/server.ts`, `app/actions/tables.ts` (validated names → DDL) | ✅ Create, rename, copy and drop databases; create table, rename/move/copy/empty/drop table, table options, maintenance, kill process |
 | Server pages | ✅ `lib/server/info.ts` | ✅ Server info, Databases, Status, Processes, Variables |

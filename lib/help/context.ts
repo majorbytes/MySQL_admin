@@ -18,6 +18,7 @@ const RULES: Rule[] = [
   [/^\/server\/export/, 'import-export#exporting-a-database'],
   [/^\/server\/import/, 'import-export#importing-files'],
   [/^\/server/, 'getting-started#the-server-home-page'],
+  [/^\/db\/[^/]+\/tables\/[^/]+\/structure\/relation/, 'structure#relation-view'],
   [/^\/db\/[^/]+\/tables\/[^/]+\/structure/, 'structure#the-structure-tab'],
   [/^\/db\/[^/]+\/tables\/[^/]+\/sql/, 'sql#table-sql-helpers'],
   [/^\/db\/[^/]+\/tables\/[^/]+\/search/, 'browsing#searching-a-table'],
