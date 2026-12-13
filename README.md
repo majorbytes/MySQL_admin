@@ -1,8 +1,52 @@
 # MySQL Admin
 
-A modern phpMyAdmin replacement for MySQL and MariaDB, built with Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui and React Query.
+A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps phpMyAdmin's familiar workflow (navigation tree, breadcrumb, Server / Database / Table tabs) on a modern stack: Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui and React Query. It runs in Docker or directly on Node.js.
 
-## Status
+![MySQL Admin: browsing a table](docs/screenshot.png)
+
+**Features**
+
+- Browse, sort, filter, search, insert, edit, copy and delete rows
+- SQL editor with autocomplete, streamed results, cancel, read-only mode and history
+- Create and alter tables, columns and indexes, with a live SQL preview
+- Create, rename, copy and drop databases; rename, move, copy, empty and drop tables
+- Streaming SQL/CSV export and import (with column mapping and progress), even for large databases
+- Server status, process list (with kill), variables and user accounts
+- Every destructive action shows the exact SQL before it runs
+- Dark theme, plus a light theme modelled on phpMyAdmin's pmahomme
+
+**Documentation:** the [User Guide (PDF)](docs/MySQL_Admin_User_Guide.pdf) covers every screen, with screenshots.
+
+## Quick start
+
+You need a `.env` file first:
+
+```bash
+git clone https://github.com/majorbytes/MySQL_admin.git
+cd MySQL_admin
+cp .env.example .env
+# edit .env: set SESSION_SECRET (openssl rand -base64 48), ALLOWED_DB_HOSTS and APP_PORT
+```
+
+**With Docker:**
+
+```bash
+docker compose up -d --build
+```
+
+**Without Docker** (Node.js 20.12+, 22 recommended):
+
+```bash
+npm ci
+npm run build
+npm start
+```
+
+Then open `http://<server>:<APP_PORT>` and sign in with a MySQL or MariaDB account. Full deployment notes, including running as a systemd service, are [below](#deploying-on-a-linux-server).
+
+> **Security:** MySQL Admin gives full database access to anyone who can sign in with a valid MySQL account. Don't expose it to the internet: run it on a trusted network, behind a VPN, or behind an HTTPS reverse proxy, and keep `ALLOWED_DB_HOSTS` as narrow as possible. See [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## Feature status
 
 | Module | Backend | UI |
 |---|---|---|
@@ -44,31 +88,11 @@ npm run dev
 
 ## Deploying on a Linux server
 
-### 1. One-time: give the server read access to the private repo
-
-Use a read-only **deploy key** (scoped to this one repo; nothing else on your GitHub account is exposed):
-
-```bash
-ssh-keygen -t ed25519 -C "mysql-admin deploy" -f ~/.ssh/mysql_admin_deploy -N ""
-cat ~/.ssh/mysql_admin_deploy.pub
-```
-
-Copy the printed key into GitHub → repo **Settings → Deploy keys → Add deploy key** (leave "Allow write access" unchecked). Then tell SSH to use it for GitHub:
-
-```bash
-cat >> ~/.ssh/config <<'CFG'
-Host github.com
-  IdentityFile ~/.ssh/mysql_admin_deploy
-  IdentitiesOnly yes
-CFG
-ssh -T git@github.com   # should greet you with "...successfully authenticated"
-```
-
-### 2. Clone and configure
+### 1. Clone and configure
 
 ```bash
 sudo mkdir -p /opt/MySQL_admin && sudo chown "$USER" /opt/MySQL_admin
-git clone git@github.com:majorbytes/MySQL_admin.git /opt/MySQL_admin
+git clone https://github.com/majorbytes/MySQL_admin.git /opt/MySQL_admin
 cd /opt/MySQL_admin
 cp .env.example .env
 sed -i "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -base64 48)|" .env
@@ -76,7 +100,7 @@ nano .env   # set APP_PORT, ALLOWED_DB_HOSTS, INSECURE_COOKIES
 chmod 600 .env
 ```
 
-### 3a. Run with Docker (recommended)
+### 2a. Run with Docker (recommended)
 
 ```bash
 docker compose up -d --build
@@ -87,7 +111,7 @@ For a MySQL server on the **same machine**, put `host.docker.internal` in `ALLOW
 
 Optional throwaway test database: `docker compose --profile devdb up -d` (host `mysql`, user `root`, password `rootpass`).
 
-### 3b. Run without Docker (Node.js 20.12+ + systemd)
+### 2b. Run without Docker (Node.js 20.12+ + systemd)
 
 ```bash
 npm ci
@@ -170,3 +194,7 @@ lib/
   server/             Server info, status, variables, processes, users
   query/              Statement splitter, executor, registry
 ```
+
+## License
+
+[MIT](LICENSE) © 2026 Allen Warren

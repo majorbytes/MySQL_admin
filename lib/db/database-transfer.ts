@@ -152,7 +152,7 @@ const GRANT_TABLES = ['db', 'tables_priv', 'columns_priv', 'procs_priv'] as cons
 /**
  * Copy: duplicate every grant row on the old database under the new name. Grant tables differ
  * between MySQL and MariaDB versions, so rows go through a temporary copy of the table instead
- * of a hard-coded column list. Both the plain and the wildcard-escaped (cphr\_www) forms match.
+ * of a hard-coded column list. Both the plain and the wildcard-escaped (shop\_db) forms match.
  */
 function copyPrivilegeSteps(src: string, dst: string): Step[] {
   const from = [src, escapeGrantDb(src)].map((d) => mysql.escape(d)).join(', ');
@@ -234,7 +234,7 @@ export async function planRename(conn: mysql.Connection, src: string, dst: strin
     for (const table of GRANT_TABLES) {
       steps.push({ sql: `UPDATE mysql.${table} SET Db = ${mysql.escape(dst)} WHERE Db = ${mysql.escape(src)}`, kind: 'privileges' });
       if (escapeGrantDb(src) !== src) {
-        // Database-level grants may store the name with escaped wildcards (cphr\_www)
+        // Database-level grants may store the name with escaped wildcards (shop\_db)
         steps.push({ sql: `UPDATE mysql.${table} SET Db = ${mysql.escape(escapeGrantDb(dst))} WHERE Db = ${mysql.escape(escapeGrantDb(src))}`, kind: 'privileges' });
       }
     }
