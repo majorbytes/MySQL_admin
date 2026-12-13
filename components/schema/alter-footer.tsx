@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { formatInt } from '@/lib/explorer/format';
 import { buildAlterSql, isLikelyRebuild } from '@/lib/schema/ddl';
 import { ALGORITHMS, LOCKS, type AlterOp, type AlterOptions } from '@/lib/schema/types';
+import { HelpTip } from '@/components/help/help-tip';
 
 interface Props {
   table: string;
@@ -43,6 +44,10 @@ export function AlterFooter({
 
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <div className="flex items-center gap-2">
+          <HelpTip label="Algorithm and Lock" href="/help/structure#editing-a-column">
+            DEFAULT lets the server choose. On big, busy tables pick INSTANT or INPLACE with Lock NONE: the server then
+            refuses the change instead of blocking writes or copying the whole table.
+          </HelpTip>
           <Label htmlFor="alg" className="font-normal text-muted-foreground">Algorithm</Label>
           <Select value={options.algorithm} onValueChange={(v) => onOptionsChange({ ...options, algorithm: v as AlterOptions['algorithm'] })}>
             <SelectTrigger id="alg" className="h-8 w-28"><SelectValue /></SelectTrigger>

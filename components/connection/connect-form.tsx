@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { HelpTip } from '@/components/help/help-tip';
 
 export function ConnectForm() {
   const [state, action, pending] = useActionState(connectAction, null);
@@ -37,6 +38,9 @@ export function ConnectForm() {
           <div className="flex items-center gap-2">
             <Checkbox id="ssl" name="ssl" />
             <Label htmlFor="ssl" className="font-normal">Require TLS</Label>
+            <HelpTip label="Require TLS" href="/help/getting-started#signing-in">
+              Encrypts the connection between MySQL Admin and the database server, and refuses to connect if the server doesn&apos;t support TLS. Recommended when the database is on another machine.
+            </HelpTip>
           </div>
           <Button type="submit" className="w-full" disabled={pending}>
             {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}

@@ -22,6 +22,7 @@ import type { CellValue } from '@/lib/query/types';
 import { quoteId, quoteString } from '@/lib/schema/ddl';
 import { FilterBar } from './filter-bar';
 import { CellView } from './cell-view';
+import { HelpTip } from '@/components/help/help-tip';
 
 const enc = encodeURIComponent;
 const selectCls = 'h-7 rounded border bg-background px-1.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
@@ -215,6 +216,10 @@ export function DataBrowser({ database, structure }: { database: string; structu
             className="h-7 w-48 rounded border bg-background px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
+        <HelpTip label="Filter rows" href="/help/browsing#the-browse-tab" className="-ml-3">
+          Hides rows on this page that don&apos;t contain the text. It doesn&apos;t query the database: to search the
+          whole table, use Extra options or the Search tab.
+        </HelpTip>
         <label className="flex items-center gap-1.5">
           Sort by key:
           <select

@@ -17,6 +17,7 @@ import { findDangerous } from '@/lib/query/client-utils';
 import { loadDraft, loadHistory, pushHistory, saveDraft, type HistoryEntry } from '@/lib/query/history';
 import { SqlEditor } from './sql-editor';
 import { StatementResult } from './statement-result';
+import { HelpTip } from '@/components/help/help-tip';
 
 const MAX_ROWS = [100, 500, 1_000, 5_000] as const;
 const TIMEOUTS = [
@@ -171,10 +172,16 @@ export function QueryRunner({ database, draftKey, initialSql = '', schema, defau
         <div className="flex items-center gap-2">
           <Checkbox id="ro" checked={readOnly} onCheckedChange={(v) => setReadOnly(v === true)} disabled={running} />
           <Label htmlFor="ro" className="font-normal">Read-only</Label>
+          <HelpTip label="Read-only" href="/help/sql#the-sql-editor">
+            Runs the script in a read-only transaction: any statement that would change data fails. Safe for exploring production data.
+          </HelpTip>
         </div>
         <div className="flex items-center gap-2">
           <Checkbox id="soe" checked={stopOnError} onCheckedChange={(v) => setStopOnError(v === true)} disabled={running} />
           <Label htmlFor="soe" className="font-normal">Stop on error</Label>
+          <HelpTip label="Stop on error" href="/help/sql#the-sql-editor">
+            Stops at the first statement that fails. Clear it to keep going with the remaining statements.
+          </HelpTip>
         </div>
 
         <div className="flex items-center gap-2">

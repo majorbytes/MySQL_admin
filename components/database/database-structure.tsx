@@ -17,6 +17,7 @@ import { useRefreshSchema } from '@/hooks/use-nav-tables';
 import { formatBytes, formatInt } from '@/lib/explorer/format';
 import { quoteId } from '@/lib/schema/ddl';
 import type { TableSummary } from '@/lib/explorer/types';
+import { HelpTip } from '@/components/help/help-tip';
 
 const enc = encodeURIComponent;
 type Bulk = 'export' | 'empty' | 'drop' | 'CHECK' | 'ANALYZE' | 'OPTIMIZE' | 'REPAIR' | 'CHECKSUM';
@@ -293,6 +294,10 @@ export function DatabaseStructure({ database, tables }: { database: string; tabl
         <div className="flex items-center gap-2 text-sm">
           <Checkbox id="fk" checked={!fkOff} onCheckedChange={(v) => setFkOff(v !== true)} />
           <Label htmlFor="fk" className="font-normal">Enable foreign key checks</Label>
+          <HelpTip label="Foreign key checks" href="/help/structure#table-operations">
+            Clear this to empty or drop tables that other tables reference through foreign keys. Checks are turned off only
+            for this operation.
+          </HelpTip>
         </div>
       </ConfirmSqlDialog>
     </div>

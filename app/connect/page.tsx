@@ -19,6 +19,16 @@ export default async function ConnectPage() {
         <span className="text-amber-500">Admin</span>
       </p>
       <ConnectForm />
+      <p className="text-[13px] text-muted-foreground">
+        New here?{' '}
+        <a href="/help/getting-started#signing-in" target="_blank" rel="noreferrer" className="text-link hover:underline">
+          Help with signing in
+        </a>
+        <span aria-hidden> · </span>
+        <a href="/help" target="_blank" rel="noreferrer" className="text-link hover:underline">
+          Help center
+        </a>
+      </p>
     </main>
   );
 }

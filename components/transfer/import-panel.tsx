@@ -15,6 +15,7 @@ import type { ColumnInfo, TableSummary } from '@/lib/explorer/types';
 import { CsvParser, detectDelimiter, type Delimiter, type NullMarker } from '@/lib/transfer/csv';
 import { formatBytesShort } from '@/lib/transfer/client';
 import { useImport } from '@/hooks/use-import';
+import { HelpTip } from '@/components/help/help-tip';
 
 interface Props {
   database: string;
@@ -205,6 +206,10 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
               <div className="flex items-center gap-2">
                 <Checkbox id="im-atomic" checked={atomic} onCheckedChange={(v) => setAtomic(v === true)} disabled={busy} />
                 <Label htmlFor="im-atomic" className="font-normal">All or nothing (roll back on any error)</Label>
+                <HelpTip label="All or nothing" href="/help/import-export#importing-files">
+                  Runs the whole import in one transaction. If any row fails, everything is rolled back, so the table is
+                  never left half-loaded.
+                </HelpTip>
               </div>
             </div>
 

@@ -4,7 +4,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import {
-  Database, Eye, History, Home, Loader2, LogOut, Minus, MinusSquare, Plus, RefreshCw, Search,
+  CircleHelp, Database, Eye, History, Home, Loader2, LogOut, Minus, MinusSquare, Plus, RefreshCw, Search,
   SquareTerminal, Table2, X,
 } from 'lucide-react';
 import { disconnectAction } from '@/app/actions/connection';
@@ -93,6 +93,9 @@ export function NavTree({ databases }: { databases: string[] }) {
           <button type="button" className={iconBtn} title="Reload navigation panel" aria-label="Reload navigation" onClick={refreshSchema}>
             <RefreshCw className="h-4 w-4" />
           </button>
+          <a href="/help" target="_blank" rel="noreferrer" className={iconBtn} title="Help center (opens in a new tab)" aria-label="Help center (opens in a new tab)">
+            <CircleHelp className="h-4 w-4" />
+          </a>
         </div>
         <div className="flex items-center gap-1">
           <RecentMenu />

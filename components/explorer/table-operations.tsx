@@ -18,6 +18,7 @@ import { quoteId } from '@/lib/schema/ddl';
 import type { TableSummary } from '@/lib/explorer/types';
 import type { CollationInfo } from '@/lib/server/info';
 import { cn } from '@/lib/utils';
+import { HelpTip } from '@/components/help/help-tip';
 
 const enc = encodeURIComponent;
 const cell = 'h-8 rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -283,6 +284,10 @@ export function TableOperations({
         <div className="flex items-center gap-2 text-sm">
           <Checkbox id="op-fk" checked={!fkOff} onCheckedChange={(v) => setFkOff(v !== true)} />
           <Label htmlFor="op-fk" className="font-normal">Enable foreign key checks</Label>
+          <HelpTip label="Foreign key checks" href="/help/structure#table-operations">
+            Clear this to empty or drop tables that other tables reference through foreign keys. Checks are turned off only
+            for this operation.
+          </HelpTip>
         </div>
       </ConfirmSqlDialog>
     </div>

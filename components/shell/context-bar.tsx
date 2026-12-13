@@ -2,13 +2,14 @@
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import {
-  Activity, ArrowDownToLine, ArrowUpFromLine, Columns3, Database, Eye, FileCode2, Gauge, ListTree, PencilRuler,
+  Activity, ArrowDownToLine, CircleHelp, ArrowUpFromLine, Columns3, Database, Eye, FileCode2, Gauge, ListTree, PencilRuler,
   Plus, Search, Server, Settings2, SlidersHorizontal, SquareTerminal, Table2, Users, Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { decodeParam } from '@/lib/params';
 import { useNavTables } from '@/hooks/use-nav-tables';
+import { helpHref } from '@/lib/help/context';
 
 interface Tab {
   label: string;
@@ -132,6 +133,18 @@ export function ContextBar({ host }: { host: string }) {
             <FileCode2 className="h-3.5 w-3.5" aria-hidden /> Server info
           </Link>
         )}
+        <a
+          href={helpHref(pathname)}
+          target="_blank"
+          rel="noreferrer"
+          title="Help for this screen (opens in a new tab)"
+          className={cn(
+            '-mb-px flex items-center gap-1.5 rounded-t-md border border-transparent px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-background/60 hover:text-link',
+            database && 'ml-auto',
+          )}
+        >
+          <CircleHelp className="h-3.5 w-3.5" aria-hidden /> Help
+        </a>
       </nav>
     </header>
   );

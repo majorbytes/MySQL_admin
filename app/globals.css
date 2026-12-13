@@ -176,3 +176,129 @@
     @apply rounded-md border bg-muted/40 px-3 py-2 font-mono text-[13px] whitespace-pre-wrap break-all;
   }
 }
+
+/* ---------- Online help (content generated in lib/help/topics.ts) ---------- */
+@layer components {
+  .help-content {
+    @apply text-[15px] leading-relaxed;
+  }
+  .help-content section + section {
+    @apply mt-10;
+  }
+  .help-content h2 {
+    @apply mb-3 text-xl font-semibold tracking-tight;
+  }
+  .help-content .help-anchor:hover::after {
+    content: ' #';
+    @apply text-muted-foreground;
+  }
+  .help-content h3 {
+    @apply mt-6 mb-2 font-semibold;
+  }
+  .help-content p {
+    @apply my-3;
+  }
+  .help-content a:not(.help-anchor) {
+    @apply text-link underline-offset-2 hover:underline;
+  }
+  .help-content ul {
+    @apply my-3 list-disc space-y-1.5 pl-6 marker:text-muted-foreground;
+  }
+  .help-content ol.steps {
+    counter-reset: step;
+    @apply my-4 space-y-2.5;
+  }
+  .help-content ol.steps > li {
+    counter-increment: step;
+    @apply relative pl-9;
+  }
+  .help-content ol.steps > li::before {
+    content: counter(step);
+    @apply absolute top-0.5 left-0 flex h-6 w-6 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background;
+  }
+  .help-content code {
+    @apply rounded border bg-muted px-1.5 py-px font-mono text-[0.85em];
+  }
+  .help-content .ui {
+    @apply font-semibold text-foreground;
+  }
+  .help-content .key {
+    @apply inline-block rounded border border-b-2 bg-card px-1.5 font-mono text-[0.8em];
+  }
+  .help-content table.ref {
+    @apply my-4 block w-full max-w-full overflow-x-auto rounded-lg border text-sm sm:table sm:border-separate sm:border-spacing-0 sm:overflow-hidden;
+  }
+  .help-content table.ref th {
+    @apply bg-panel-head px-3 py-2 text-left font-semibold;
+  }
+  .help-content table.ref td {
+    @apply border-t px-3 py-2 align-top;
+  }
+  .help-content table.ref td:first-child {
+    @apply font-medium whitespace-nowrap;
+  }
+  .help-content .callout {
+    @apply my-4 rounded-md border-l-4 px-4 py-3 text-sm;
+  }
+  .help-content .callout .t {
+    @apply mb-0.5 block text-[11px] font-bold tracking-widest uppercase;
+  }
+  .help-content .callout p {
+    @apply m-0;
+  }
+  .help-content .callout.note {
+    @apply border-sky-500 bg-sky-500/10;
+  }
+  .help-content .callout.note .t {
+    @apply text-sky-600 dark:text-sky-400;
+  }
+  .help-content .callout.tip {
+    @apply border-emerald-500 bg-emerald-500/10;
+  }
+  .help-content .callout.tip .t {
+    @apply text-emerald-600 dark:text-emerald-400;
+  }
+  .help-content .callout.caution {
+    @apply border-red-500 bg-red-500/10;
+  }
+  .help-content .callout.caution .t {
+    @apply text-red-600 dark:text-red-400;
+  }
+  .help-content figure.help-fig {
+    @apply my-5;
+  }
+  .help-content figure.help-fig img {
+    @apply h-auto w-full rounded-lg border shadow-sm;
+  }
+  .help-content figure.help-fig.narrow,
+  .help-content figure.help-fig.medium {
+    @apply mx-auto max-w-xl;
+  }
+  .help-content figcaption {
+    @apply mt-2 text-[13px] text-muted-foreground;
+  }
+  .help-content .two {
+    @apply grid items-start gap-4 sm:grid-cols-2;
+  }
+  .help-content .two figure.help-fig {
+    @apply my-0;
+  }
+  .help-content .pins {
+    @apply relative;
+  }
+  .help-content .pin {
+    @apply absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-amber-500 text-xs font-extrabold text-black shadow ring-2 ring-black/80;
+  }
+  .help-content ol.legend {
+    @apply my-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2;
+  }
+  .help-content ol.legend li {
+    @apply flex items-start gap-2;
+  }
+  .help-content ol.legend .n {
+    @apply flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[11px] font-extrabold text-black;
+  }
+  .help-content :target > h2 {
+    @apply rounded-sm bg-amber-500/15;
+  }
+}

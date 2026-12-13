@@ -14,8 +14,9 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 - Server status, process list (with kill), variables and user accounts
 - Every destructive action shows the exact SQL before it runs
 - Dark theme, plus a light theme modelled on phpMyAdmin's pmahomme
+- Built-in, searchable online help with context-aware links and (?) tips on tricky options
 
-**Documentation:** the [User Guide (PDF)](docs/MySQL_Admin_User_Guide.pdf) covers every screen, with screenshots.
+**Documentation:** built-in online help (the **Help** link on every screen, or `/help`), plus the [User Guide (PDF)](docs/MySQL_Admin_User_Guide.pdf) with screenshots of every screen.
 
 ## Quick start
 

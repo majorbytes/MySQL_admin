@@ -14,6 +14,7 @@ import { useRefreshSchema } from '@/hooks/use-nav-tables';
 import { SYSTEM_SCHEMAS } from '@/lib/db/types';
 import { quoteId } from '@/lib/schema/ddl';
 import type { CollationInfo } from '@/lib/server/info';
+import { HelpTip } from '@/components/help/help-tip';
 
 const enc = encodeURIComponent;
 
@@ -178,7 +179,10 @@ export function DatabaseOperations({
             <div className="flex items-center gap-2">
               <Checkbox id="rn-priv" checked={adjustPrivileges} onCheckedChange={(v) => setAdjustPrivileges(v === true)} />
               <Label htmlFor="rn-priv" className="font-normal">Adjust privileges</Label>
-              <span className="text-xs text-muted-foreground">(moves grants on this database to the new name; needs UPDATE on the mysql schema)</span>
+              <HelpTip label="Adjust privileges" href="/help/databases#database-operations">
+                Moves user grants on the old database name to the new one, so users keep their access. Needs UPDATE on the
+                mysql system schema; without it the rename still completes, with a warning.
+              </HelpTip>
             </div>
             <p className="text-xs text-muted-foreground">
               Tables are moved with RENAME TABLE (no data is copied, so it&apos;s fast even for big tables). Views, triggers,
@@ -233,7 +237,10 @@ export function DatabaseOperations({
               <Opt id="cp-ai" label="Add AUTO_INCREMENT value" checked={keepAi} onChange={setKeepAi} disabled={copyMode === 'data'} />
               <div className="flex items-center gap-2">
                 <Opt id="cp-priv" label="Adjust privileges" checked={copyPrivs} onChange={setCopyPrivs} />
-                <span className="text-xs text-muted-foreground">(gives users the same grants on the copy; needs INSERT on the mysql schema)</span>
+                <HelpTip label="Adjust privileges" href="/help/databases#database-operations">
+                  Gives users the same grants on the copy that they have on the original. Needs INSERT on the mysql system
+                  schema; without it the copy still completes, with a warning.
+                </HelpTip>
               </div>
               <Opt id="cp-switch" label="Switch to copied database" checked={switchTo} onChange={setSwitchTo} />
             </div>
