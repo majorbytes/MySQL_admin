@@ -8,6 +8,9 @@ export interface ExportOptions {
   structure?: boolean;
   data?: boolean;
   dropTable?: boolean;
+  triggers?: boolean;
+  routines?: boolean;
+  events?: boolean;
   gzip?: boolean;
   nullAs?: NullMarker;
   delimiter?: Delimiter;
@@ -23,6 +26,9 @@ export function exportUrl(o: ExportOptions): string {
   flag('structure', o.structure);
   flag('data', o.data);
   flag('dropTable', o.dropTable);
+  flag('triggers', o.triggers);
+  flag('routines', o.routines);
+  flag('events', o.events);
   flag('gzip', o.gzip);
   flag('bom', o.bom);
   if (o.nullAs) p.set('nullAs', o.nullAs);

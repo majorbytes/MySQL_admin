@@ -17,6 +17,9 @@ export function ExportPanel({ database, tables, initialSelected }: { database: s
   const [structure, setStructure] = useState(true);
   const [data, setData] = useState(true);
   const [dropTable, setDropTable] = useState(true);
+  const [triggers, setTriggers] = useState(true);
+  const [routines, setRoutines] = useState(true);
+  const [events, setEvents] = useState(true);
   const [gzip, setGzip] = useState(true);
 
   const all = selected.size === tables.length;
@@ -39,6 +42,9 @@ export function ExportPanel({ database, tables, initialSelected }: { database: s
     structure,
     data,
     dropTable,
+    triggers: structure && triggers,
+    routines: structure && routines,
+    events: structure && events,
     gzip,
   });
   const disabled = selected.size === 0 || (!structure && !data);
@@ -85,6 +91,9 @@ export function ExportPanel({ database, tables, initialSelected }: { database: s
           <Opt id="ex-structure" label="Structure (CREATE TABLE)" checked={structure} onChange={setStructure} />
           <Opt id="ex-data" label="Data (INSERT)" checked={data} onChange={setData} />
           <Opt id="ex-drop" label="Add DROP TABLE IF EXISTS" checked={dropTable} onChange={setDropTable} disabled={!structure} />
+          <Opt id="ex-triggers" label="Triggers" checked={triggers} onChange={setTriggers} disabled={!structure} />
+          <Opt id="ex-routines" label="Procedures and functions" checked={routines} onChange={setRoutines} disabled={!structure} />
+          <Opt id="ex-events" label="Events" checked={events} onChange={setEvents} disabled={!structure} />
           <Opt id="ex-gzip" label="Compress (.gz)" checked={gzip} onChange={setGzip} />
         </div>
 

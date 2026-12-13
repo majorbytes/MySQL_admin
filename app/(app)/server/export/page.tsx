@@ -36,7 +36,7 @@ export default async function ServerExportPage() {
                 <td className="text-right tabular-nums">{d.tables}</td>
                 <td className="text-right tabular-nums">{formatBytes(d.dataBytes + d.indexBytes)}</td>
                 <td className="whitespace-nowrap">
-                  <a href={exportUrl({ database: d.name, format: 'sql', structure: true, data: true, dropTable: true, gzip: true })} download className="pma-link inline-flex items-center gap-1">
+                  <a href={exportUrl({ database: d.name, format: 'sql', structure: true, data: true, dropTable: true, triggers: true, routines: true, events: true, gzip: true })} download className="pma-link inline-flex items-center gap-1">
                     <Download className="h-3.5 w-3.5" aria-hidden /> Quick (.sql.gz)
                   </a>
                   <span className="mx-2 text-muted-foreground">·</span>

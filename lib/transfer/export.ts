@@ -155,6 +155,53 @@ export async function* sqlDump(
     }
   }
 
+  // Triggers come after all data (so they don't fire on import), then routines and events.
+  // Each runs under the sql_mode it was created with, and DEFINER is dropped like for views.
+  const programs: { kind: 'TRIGGER' | 'PROCEDURE' | 'FUNCTION' | 'EVENT'; name: string }[] = [];
+  if (params.triggers) {
+    const names = new Set(tables.map((s) => s.table.name));
+    const [rows] = await p.query<RowDataPacket[]>(
+      'SELECT TRIGGER_NAME AS n, EVENT_OBJECT_TABLE AS t FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ? ORDER BY EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION, ACTION_ORDER',
+      [database],
+    );
+    for (const r of rows) if (names.has(String(r.t))) programs.push({ kind: 'TRIGGER', name: String(r.n) });
+  }
+  if (params.routines) {
+    const [rows] = await p.query<RowDataPacket[]>(
+      'SELECT ROUTINE_NAME AS n, ROUTINE_TYPE AS k FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? ORDER BY ROUTINE_TYPE DESC, ROUTINE_NAME',
+      [database],
+    );
+    for (const r of rows) programs.push({ kind: String(r.k) === 'FUNCTION' ? 'FUNCTION' : 'PROCEDURE', name: String(r.n) });
+  }
+  if (params.events) {
+    const [rows] = await p.query<RowDataPacket[]>('SELECT EVENT_NAME AS n FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? ORDER BY EVENT_NAME', [database]);
+    for (const r of rows) programs.push({ kind: 'EVENT', name: String(r.n) });
+  }
+  const CREATE_COL = { TRIGGER: 'SQL Original Statement', PROCEDURE: 'Create Procedure', FUNCTION: 'Create Function', EVENT: 'Create Event' };
+  for (const prog of programs) {
+    const n = quoteId(prog.name);
+    let row: RowDataPacket | undefined;
+    try {
+      [[row]] = await p.query<RowDataPacket[]>(`SHOW CREATE ${prog.kind} ${n}`);
+    } catch {
+      row = undefined;
+    }
+    const create = row?.[CREATE_COL[prog.kind]];
+    yield `--\n-- ${prog.kind[0]}${prog.kind.slice(1).toLowerCase()} ${n}\n--\n\n`;
+    if (create == null) {
+      yield `-- Skipped: the server doesn't show you this ${prog.kind.toLowerCase()}'s definition.\n\n`;
+      continue;
+    }
+    const ddl = String(create)
+      .replace(/(^|\s)DEFINER=`(?:[^`]|``)*`@`(?:[^`]|``)*`\s*/, '$1')
+      .trim()
+      .replace(/;\s*$/, '');
+    // NO_AUTO_CREATE_USER is gone in MySQL 8 and would make the SET fail there; it only affects GRANT
+    const mode = String(row?.sql_mode ?? '').split(',').filter((m) => m && m !== 'NO_AUTO_CREATE_USER').join(',');
+    if (params.dropTable) yield `DROP ${prog.kind} IF EXISTS ${n};\n`;
+    yield `SET SESSION SQL_MODE=${escape(mode)};\nDELIMITER ;;\n${ddl};;\nDELIMITER ;\nSET SESSION SQL_MODE='NO_AUTO_VALUE_ON_ZERO';\n\n`;
+  }
+
   yield [
     'SET SQL_MODE=@OLD_SQL_MODE;',
     'SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS;',

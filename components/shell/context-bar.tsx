@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import {
-  Activity, ArrowDownToLine, CircleHelp, ArrowUpFromLine, Columns3, Database, Eye, FileCode2, Gauge, ListTree, PencilRuler,
+  Activity, ArrowDownToLine, Braces, CircleHelp, Clock, Zap, ArrowUpFromLine, Columns3, Database, Eye, FileCode2, Gauge, ListTree, PencilRuler,
   Plus, Search, Server, Settings2, SlidersHorizontal, SquareTerminal, Table2, Users, Wrench,
   type LucideIcon,
 } from 'lucide-react';
@@ -40,6 +40,9 @@ function databaseTabs(db: string): Tab[] {
     { label: 'Export', href: `${b}/export`, icon: ArrowUpFromLine },
     { label: 'Import', href: `${b}/import`, icon: ArrowDownToLine },
     { label: 'Operations', href: `${b}/operations`, icon: Wrench },
+    { label: 'Routines', href: `${b}/routines`, icon: Braces },
+    { label: 'Events', href: `${b}/events`, icon: Clock },
+    { label: 'Triggers', href: `${b}/triggers`, icon: Zap },
     { label: 'New table', href: `${b}/create-table`, icon: Plus },
   ];
 }
@@ -55,6 +58,7 @@ function tableTabs(db: string, table: string, isView: boolean): Tab[] {
     { label: 'Export', href: `${b}/export`, icon: ArrowUpFromLine },
     { label: 'Import', href: `${b}/import`, icon: ArrowDownToLine, tableOnly: true },
     { label: 'Operations', href: `${b}/operations`, icon: Settings2 },
+    { label: 'Triggers', href: `${b}/triggers`, icon: Zap, tableOnly: true },
   ];
   return tabs.filter((t) => !(isView && t.tableOnly));
 }

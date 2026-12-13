@@ -24,6 +24,10 @@ export const ExportParamsSchema = z.object({
   structure: flag(true),
   data: flag(true),
   dropTable: flag(true),
+  /** SQL only: triggers of the exported tables, and the database's routines / events. */
+  triggers: flag(false),
+  routines: flag(false),
+  events: flag(false),
   gzip: flag(false),
   nullAs: z.enum(NULL_MARKERS).default('\\N'),
   delimiter: z.enum(DELIMITERS).default(','),

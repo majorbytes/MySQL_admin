@@ -20,6 +20,7 @@ export function TableExportPanel({ database, table, isView, filters }: { databas
   const [structure, setStructure] = useState(true);
   const [data, setData] = useState(!isView);
   const [dropTable, setDropTable] = useState(true);
+  const [triggers, setTriggers] = useState(true);
   const [gzip, setGzip] = useState(false);
   const [delimiter, setDelimiter] = useState<Delimiter>(',');
   const [nullAs, setNullAs] = useState<NullMarker>('\\N');
@@ -31,7 +32,7 @@ export function TableExportPanel({ database, table, isView, filters }: { databas
   const href =
     format === 'csv'
       ? exportUrl({ database, tables: [table], format: 'csv', delimiter, nullAs, bom, filters: active, gzip })
-      : exportUrl({ database, tables: [table], format: 'sql', structure: sqlStructure, data: data && !isView, dropTable, gzip, filters: active });
+      : exportUrl({ database, tables: [table], format: 'sql', structure: sqlStructure, data: data && !isView, dropTable, triggers: sqlStructure && triggers && !isView, gzip, filters: active });
   const disabled = format === 'sql' && !sqlStructure && !(data && !isView);
 
   return (
@@ -60,6 +61,7 @@ export function TableExportPanel({ database, table, isView, filters }: { databas
             <Opt id="xs" label="Structure (CREATE TABLE)" checked={sqlStructure} onChange={setStructure} disabled={active.length > 0} />
             <Opt id="xd" label="Data (INSERT)" checked={data && !isView} onChange={setData} disabled={isView} />
             <Opt id="xdrop" label="Add DROP TABLE IF EXISTS" checked={dropTable && sqlStructure} onChange={setDropTable} disabled={!sqlStructure} />
+            {!isView && <Opt id="xtrg" label="Triggers" checked={triggers && sqlStructure} onChange={setTriggers} disabled={!sqlStructure} />}
             <Opt id="xgz" label="Compress (.gz)" checked={gzip} onChange={setGzip} />
             {active.length > 0 && <p className="text-xs text-muted-foreground sm:col-span-2">Filtered exports contain data only.</p>}
           </div>

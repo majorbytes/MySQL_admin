@@ -11,7 +11,8 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 - phpMyAdmin-style table Structure tab: Change / Drop / Primary / Unique / Index / Fulltext per column, "With selected", index list with Edit/Drop, all with a live SQL preview
 - Relation view: add, edit and drop foreign keys (ON DELETE / ON UPDATE), see which tables reference a table, with plain-language explanations of the server's foreign key errors
 - Create, rename, copy and drop databases; rename, move, copy, empty and drop tables
-- Streaming SQL/CSV export and import (with column mapping and progress), even for large databases
+- Streaming SQL/CSV export and import (with column mapping and progress), even for large databases; SQL dumps can include triggers, routines and events
+- Routines, triggers and events: add, edit (with automatic restore if the new version is refused), drop and export stored procedures and functions, triggers and scheduled events; execute routines with parameter values and see their result sets and OUT parameters; turn the event scheduler on or off
 - User accounts like phpMyAdmin: add users, edit global / database / table privileges as checkbox grids, change passwords, lock/unlock, rename and remove accounts
 - Server status, process list (with kill) and variables
 - Every destructive action shows the exact SQL before it runs
@@ -60,6 +61,7 @@ Then open `http://<server>:<APP_PORT>` and sign in with a MySQL or MariaDB accou
 | 5. Import / export | ✅ Streaming export (`/api/export`), upload-then-run import with NDJSON progress | ✅ Server / database / table Export and Import tabs (SQL & CSV, mapping preview, progress, cancel; table export can use the Browse filters) |
 | Operations | ✅ `app/actions/server.ts`, `app/actions/tables.ts` (validated names → DDL) | ✅ Create, rename, copy and drop databases; create table, rename/move/copy/empty/drop table, table options, maintenance, kill process |
 | Server pages | ✅ `lib/server/info.ts` | ✅ Server info, Databases, Status, Processes, Variables |
+| Routines, triggers, events | ✅ `app/actions/programs.ts` (structured definitions → CREATE; CREATE OR REPLACE on MariaDB, DROP + CREATE with automatic restore on MySQL; ALTER EVENT) | ✅ Database › Routines / Events / Triggers and Table › Triggers: list, add, edit, drop, export (DELIMITER-wrapped), execute routines, event scheduler switch |
 | User accounts | ✅ `app/actions/users.ts` (dry run → confirm → run; privileges diffed into GRANT/REVOKE; passwords masked) | ✅ Overview with lock/unlock and remove, Add user account, Edit privileges (Global / Database / Table / Change password / Login information) |
 | Row editing | ✅ `app/actions/rows.ts` (prepared statements, optimistic conflict check) | ✅ Insert / edit / duplicate / delete in Browse (tables with a primary key) |
 
@@ -161,8 +163,8 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **Schema editor**: the browser sends structured operations, never raw DDL; the server validates them against the live schema and builds the `ALTER TABLE` with the same pure builder the preview uses (`lib/schema/ddl.ts`). `CHANGE COLUMN` restates every attribute (default, collation, `ON UPDATE`, comment) so renames don't silently drop them. DDL runs with `lock_wait_timeout = 10` so it fails fast instead of queueing behind open transactions.
 - **Layout (phpMyAdmin workflow)**: a resizable navigation panel (Home / Log out / SQL / theme / reload, Recent tables, expandable database → table tree) and a main frame with the breadcrumb bar (`Server » Database » Table`) and the tab row for that level. Tabs are routes, so every view is linkable and the back button works:
   - Server: `/server` (info), `/server/databases`, `sql`, `status` (+ `processes`, `all`), `users` (+ `new`, `edit`), `export`, `import`, `variables`
-  - Database: `/db/:db` (Structure), `sql`, `export`, `import`, `operations`, `create-table`
-  - Table: `/db/:db/tables/:t` (Browse), `structure`, `sql`, `search`, `insert`, `export`, `import`, `operations`
+  - Database: `/db/:db` (Structure), `sql`, `export`, `import`, `operations`, `routines`, `events`, `triggers`, `create-table`
+  - Table: `/db/:db/tables/:t` (Browse), `structure` (+ `relation`), `sql`, `search`, `insert`, `export`, `import`, `operations`, `triggers`
 - **Operations** (empty/drop/rename/copy/maintenance/create table/create & drop database) send names and options, never DDL; the server checks them against the live schema and builds the statements. Destructive ones show the exact SQL in a confirmation first, like phpMyAdmin.
 - **Theme**: dark by default; a pmahomme-like light theme is available (toggle in the navigation panel, or Server info → Appearance) and is remembered per browser.
 - **Export**: streams from a `START TRANSACTION WITH CONSISTENT SNAPSHOT` connection straight into the HTTP response (optionally through gzip), so memory stays flat. SQL dumps use UTC for TIMESTAMPs (recorded in the dump header), skip generated columns in INSERTs, strip view DEFINERs, and keep JSON/BLOB/BIT/spatial values byte-exact. CSV writes binary values as `0x…` hex and NULL as `\N` by default.
