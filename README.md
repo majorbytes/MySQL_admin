@@ -8,10 +8,11 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 
 - Browse, sort, filter, search, insert, edit, copy and delete rows
 - SQL editor with autocomplete, streamed results, cancel, read-only mode and history
-- Create and alter tables, columns and indexes, with a live SQL preview
+- phpMyAdmin-style table Structure tab: Change / Drop / Primary / Unique / Index / Fulltext per column, "With selected", index list with Edit/Drop, all with a live SQL preview
 - Create, rename, copy and drop databases; rename, move, copy, empty and drop tables
 - Streaming SQL/CSV export and import (with column mapping and progress), even for large databases
-- Server status, process list (with kill), variables and user accounts
+- User accounts like phpMyAdmin: add users, edit global / database / table privileges as checkbox grids, change passwords, lock/unlock, rename and remove accounts
+- Server status, process list (with kill) and variables
 - Every destructive action shows the exact SQL before it runs
 - Dark theme, plus a light theme modelled on phpMyAdmin's pmahomme
 - Built-in, searchable online help with context-aware links and (?) tips on tricky options
@@ -54,10 +55,11 @@ Then open `http://<server>:<APP_PORT>` and sign in with a MySQL or MariaDB accou
 | 1. Connection management | ✅ | ✅ Connect form → server home |
 | 2. Query runner | ✅ Streaming `/api/query` + cancel action | ✅ SQL editor (autocomplete, Ctrl+Enter, run selection), streamed results, cancel, destructive-statement confirm, history |
 | 3. Table explorer | ✅ | ✅ Navigation tree, phpMyAdmin-style Browse (Edit/Copy/Delete links, page/rows/sort-by-key bar), Search (query by example), structure |
-| 4. Schema editor | ✅ `alterTableAction` (structured ops → DDL, lock-wait timeout) | ✅ Add/edit/drop columns, add/drop indexes, add primary key, live SQL preview, ALGORITHM/LOCK |
+| 4. Schema editor | ✅ `alterTableAction` (structured ops → DDL, lock-wait timeout) | ✅ phpMyAdmin-style Structure tab: Change/Drop/index links per column, With selected, add column at a position, index list with Edit/Drop, table information, live SQL preview, ALGORITHM/LOCK |
 | 5. Import / export | ✅ Streaming export (`/api/export`), upload-then-run import with NDJSON progress | ✅ Server / database / table Export and Import tabs (SQL & CSV, mapping preview, progress, cancel; table export can use the Browse filters) |
 | Operations | ✅ `app/actions/server.ts`, `app/actions/tables.ts` (validated names → DDL) | ✅ Create, rename, copy and drop databases; create table, rename/move/copy/empty/drop table, table options, maintenance, kill process |
-| Server pages | ✅ `lib/server/info.ts` | ✅ Server info, Databases, Status, Processes, Variables, User accounts (read-only) |
+| Server pages | ✅ `lib/server/info.ts` | ✅ Server info, Databases, Status, Processes, Variables |
+| User accounts | ✅ `app/actions/users.ts` (dry run → confirm → run; privileges diffed into GRANT/REVOKE; passwords masked) | ✅ Overview with lock/unlock and remove, Add user account, Edit privileges (Global / Database / Table / Change password / Login information) |
 | Row editing | ✅ `app/actions/rows.ts` (prepared statements, optimistic conflict check) | ✅ Insert / edit / duplicate / delete in Browse (tables with a primary key) |
 
 ## Settings
@@ -157,7 +159,7 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **Table explorer**: metadata from `information_schema`; rows via a GET route + React Query; deferred-join pagination for deep pages; capped counts; per-statement server-side timeouts (MySQL hint / MariaDB `SET STATEMENT`).
 - **Schema editor**: the browser sends structured operations, never raw DDL; the server validates them against the live schema and builds the `ALTER TABLE` with the same pure builder the preview uses (`lib/schema/ddl.ts`). `CHANGE COLUMN` restates every attribute (default, collation, `ON UPDATE`, comment) so renames don't silently drop them. DDL runs with `lock_wait_timeout = 10` so it fails fast instead of queueing behind open transactions.
 - **Layout (phpMyAdmin workflow)**: a resizable navigation panel (Home / Log out / SQL / theme / reload, Recent tables, expandable database → table tree) and a main frame with the breadcrumb bar (`Server » Database » Table`) and the tab row for that level. Tabs are routes, so every view is linkable and the back button works:
-  - Server: `/server` (info), `/server/databases`, `sql`, `status` (+ `processes`, `all`), `users`, `export`, `import`, `variables`
+  - Server: `/server` (info), `/server/databases`, `sql`, `status` (+ `processes`, `all`), `users` (+ `new`, `edit`), `export`, `import`, `variables`
   - Database: `/db/:db` (Structure), `sql`, `export`, `import`, `operations`, `create-table`
   - Table: `/db/:db/tables/:t` (Browse), `structure`, `sql`, `search`, `insert`, `export`, `import`, `operations`
 - **Operations** (empty/drop/rename/copy/maintenance/create table/create & drop database) send names and options, never DDL; the server checks them against the live schema and builds the statements. Destructive ones show the exact SQL in a confirmation first, like phpMyAdmin.
@@ -165,6 +167,7 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **Export**: streams from a `START TRANSACTION WITH CONSISTENT SNAPSHOT` connection straight into the HTTP response (optionally through gzip), so memory stays flat. SQL dumps use UTC for TIMESTAMPs (recorded in the dump header), skip generated columns in INSERTs, strip view DEFINERs, and keep JSON/BLOB/BIT/spatial values byte-exact. CSV writes binary values as `0x…` hex and NULL as `\N` by default.
 - **Import**: the file is uploaded to `UPLOAD_DIR` first, then executed from disk on a dedicated connection while NDJSON progress streams back. SQL files are split incrementally (quotes, comments, `/*!…*/`, and mysqldump's `DELIMITER`); `.gz` is detected by content. CSV imports insert in 500-row batches, optionally in one transaction (roll back on any error), decode `0x…` hex into binary columns, and report the exact file line of a failing row.
 - **Row editing**: only for tables with a primary key (the key identifies the row). The editor loads the full row from the server (never the truncated grid values), runs prepared statements (`execute`, real placeholders), and adds `col <=> original` guards for the columns you changed, so a row someone else modified in the meantime is reported as a conflict instead of being overwritten. MariaDB's `LONGTEXT … CHECK (json_valid())` columns are recognized as JSON.
+- **User accounts**: the browser sends account names, privilege names and options, never SQL. The server checks privilege names against the columns of `mysql.user` / `mysql.db` on that server, compares the wanted privileges with the current ones and builds only the needed `GRANT` / `REVOKE`. Every change is a dry run first, so the confirmation shows the exact statements; passwords appear as `***` everywhere. Statements run on a dedicated connection with `NO_BACKSLASH_ESCAPES` cleared so escaped literals mean what they say. You can't drop, lock or rename the account you are logged in with. Dynamic privileges, roles and column-level privileges are left untouched.
 - Next.js 16: request interception lives in `proxy.ts` (formerly `middleware.ts`).
 
 ## Project layout

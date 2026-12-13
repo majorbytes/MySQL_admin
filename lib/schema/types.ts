@@ -79,7 +79,7 @@ export interface AlterOptions {
 export const AlterRequestSchema = z.object({
   database: identifier,
   table: identifier,
-  ops: z.array(AlterOpSchema).min(1).max(10),
+  ops: z.array(AlterOpSchema).min(1).max(100),
   algorithm: z.enum(ALGORITHMS).default('DEFAULT'),
   lock: z.enum(LOCKS).default('DEFAULT'),
 });

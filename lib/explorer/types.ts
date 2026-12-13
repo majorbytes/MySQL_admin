@@ -34,11 +34,21 @@ export interface ColumnInfo {
   generationExpression: string | null;
 }
 
+export interface IndexColumn {
+  name: string | null; // null = functional index part
+  subPart: number | null;
+  cardinality: number | null; // estimate from the last ANALYZE
+  nullable: boolean;
+  order: 'ASC' | 'DESC' | null;
+}
+
 export interface IndexInfo {
   name: string;
   unique: boolean;
   type: string; // BTREE | FULLTEXT | SPATIAL | HASH
-  columns: { name: string | null; subPart: number | null }[]; // null name = functional index
+  comment: string;
+  packed: string | null;
+  columns: IndexColumn[];
 }
 
 export interface TableStructure {

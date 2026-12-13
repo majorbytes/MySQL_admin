@@ -27,7 +27,8 @@ const COLUMNS_SQL = `
 
 const INDEXES_SQL = `
   SELECT INDEX_NAME AS name, NON_UNIQUE AS nonUnique, INDEX_TYPE AS type,
-         COLUMN_NAME AS col, SUB_PART AS subPart
+         COLUMN_NAME AS col, SUB_PART AS subPart, CARDINALITY AS cardinality, NULLABLE AS nullable,
+         COLLATION AS collation, INDEX_COMMENT AS comment, PACKED AS packed
   FROM information_schema.STATISTICS
   WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
   ORDER BY INDEX_NAME = 'PRIMARY' DESC, INDEX_NAME, SEQ_IN_INDEX`;
@@ -100,10 +101,23 @@ export async function getTableStructure(database: string, table: string): Promis
       const name = String(r.name);
       let idx = byName.get(name);
       if (!idx) {
-        idx = { name, unique: Number(r.nonUnique) === 0, type: String(r.type), columns: [] };
+        idx = {
+          name,
+          unique: Number(r.nonUnique) === 0,
+          type: String(r.type),
+          comment: String(r.comment ?? ''),
+          packed: str(r.packed),
+          columns: [],
+        };
         byName.set(name, idx);
       }
-      idx.columns.push({ name: str(r.col), subPart: num(r.subPart) });
+      idx.columns.push({
+        name: str(r.col),
+        subPart: num(r.subPart),
+        cardinality: num(r.cardinality),
+        nullable: String(r.nullable ?? '') === 'YES',
+        order: str(r.collation) === 'D' ? 'DESC' : str(r.collation) === 'A' ? 'ASC' : null,
+      });
     }
     const indexes = [...byName.values()];
     const primaryKey = (byName.get('PRIMARY')?.columns ?? [])

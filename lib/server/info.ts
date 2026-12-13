@@ -1,4 +1,5 @@
 import 'server-only';
+import { lockedAccounts } from './users';
 import type { RowDataPacket } from 'mysql2/promise';
 import { withConnection } from '@/lib/db/connection';
 import { getSession, UnauthenticatedError } from '@/lib/auth/session';
@@ -207,6 +208,7 @@ export async function listUserAccounts(): Promise<UserAccount[] | null> {
     } catch {
       return null;
     }
+    const locked = await lockedAccounts(c);
     return rows.map((r) => {
       const granted = PRIV_COLUMNS.filter(([col]) => col in r).map(([col, name]) => [name, str(r[col]) === 'Y'] as const);
       const yes = granted.filter(([, v]) => v).map(([n]) => n);
@@ -218,7 +220,7 @@ export async function listUserAccounts(): Promise<UserAccount[] | null> {
         hasPassword: auth !== '' && auth !== 'invalid',
         privileges,
         grant: str(r.Grant_priv) === 'Y',
-        locked: str(r.account_locked) === 'Y',
+        locked: locked.has(`${str(r.User)}@${str(r.Host)}`),
       };
     });
   });

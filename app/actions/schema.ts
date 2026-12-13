@@ -66,8 +66,13 @@ export async function alterTableAction(
       for (const c of op.columns) if (!columns.has(c.name)) return missing(c.name);
       if (op.kind === 'PRIMARY' && indexes.has('PRIMARY')) return { ok: false, error: 'Table already has a primary key' };
       if (op.name && indexes.has(op.name)) return { ok: false, error: `Index "${op.name}" already exists` };
+      indexes.add(op.kind === 'PRIMARY' ? 'PRIMARY' : op.name);
     }
-    if (op.op === 'dropIndex' && !indexes.has(op.name)) return { ok: false, error: `Index "${op.name}" no longer exists. Refresh the page.` };
+    if (op.op === 'dropIndex') {
+      if (!indexes.has(op.name)) return { ok: false, error: `Index "${op.name}" no longer exists. Refresh the page.` };
+      // Lets one ALTER replace an index (edit index, change primary key): DROP x, ADD x
+      indexes.delete(op.name);
+    }
   }
 
   const sql = buildAlterSql(structure.table.name, req.ops, { algorithm: req.algorithm, lock: req.lock });

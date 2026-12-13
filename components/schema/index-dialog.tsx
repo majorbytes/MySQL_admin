@@ -16,6 +16,10 @@ interface Props {
   structure: TableStructure;
   onClose: () => void;
   onDone: (r: AlterSuccess) => void;
+  /** Pre-fill (from "Create an index on N columns", "With selected → Index", or Edit) */
+  initial?: { kind: IndexKind; name: string; columns: { name: string; length: number | null }[] };
+  /** Edit: the index being replaced (dropped and re-added in the same ALTER) */
+  replace?: string;
 }
 
 const KIND_LABELS: Record<IndexKind, string> = {
@@ -27,18 +31,21 @@ const KIND_LABELS: Record<IndexKind, string> = {
 };
 const needsPrefix = (dataType: string) => /text|blob/i.test(dataType);
 
-export function IndexDialog({ database, structure, onClose, onDone }: Props) {
-  const hasPk = structure.primaryKey.length > 0;
-  const [kind, setKind] = useState<IndexKind>(hasPk ? 'INDEX' : 'PRIMARY');
-  const [name, setName] = useState('');
-  const [cols, setCols] = useState<{ name: string; length: number | null }[]>([]);
+export function IndexDialog({ database, structure, onClose, onDone, initial, replace }: Props) {
+  // Replacing the primary key frees the PRIMARY slot
+  const hasPk = structure.primaryKey.length > 0 && replace !== 'PRIMARY';
+  const [kind, setKind] = useState<IndexKind>(initial?.kind ?? (hasPk ? 'INDEX' : 'PRIMARY'));
+  const [name, setName] = useState(initial?.name ?? '');
+  const [cols, setCols] = useState<{ name: string; length: number | null }[]>(initial?.columns ?? []);
   const [options, setOptions] = useState<AlterOptions>({ algorithm: 'DEFAULT', lock: 'DEFAULT' });
   const { apply, pending, error } = useAlterTable(database, structure.table.name);
 
   const typeOf = (n: string) => structure.columns.find((c) => c.name === n)?.dataType ?? '';
   const available = structure.columns.filter((c) => !cols.some((x) => x.name === c.name));
   const parsed = AlterOpSchema.safeParse({ op: 'addIndex', kind, name: kind === 'PRIMARY' ? '' : name, columns: cols });
-  const ops: AlterOp[] | null = parsed.success ? [parsed.data] : null;
+  const ops: AlterOp[] | null = parsed.success
+    ? [...(replace ? [{ op: 'dropIndex' as const, name: replace }] : []), parsed.data]
+    : null;
   const missingPrefix = kind !== 'FULLTEXT' && cols.some((c) => needsPrefix(typeOf(c.name)) && !c.length);
 
   const move = (i: number, d: -1 | 1) =>
@@ -52,7 +59,7 @@ export function IndexDialog({ database, structure, onClose, onDone }: Props) {
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Add index</DialogTitle>
+          <DialogTitle>{replace ? <>Edit index <span className="font-mono">{replace}</span></> : 'Add index'}</DialogTitle>
           <DialogDescription>Column order matters: an index on (a, b) helps filters on a, or on a and b.</DialogDescription>
         </DialogHeader>
 
@@ -124,7 +131,7 @@ export function IndexDialog({ database, structure, onClose, onDone }: Props) {
           rowEstimate={structure.table.rowEstimate}
           pending={pending}
           error={error}
-          applyLabel={kind === 'PRIMARY' ? 'Add primary key' : 'Add index'}
+          applyLabel={replace ? 'Save index' : kind === 'PRIMARY' ? 'Add primary key' : 'Add index'}
           onCancel={onClose}
           onApply={() => ops && apply(ops, options, onDone)}
         />

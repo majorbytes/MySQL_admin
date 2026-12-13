@@ -18,6 +18,8 @@ interface Props {
   dialect: Dialect;
   /** undefined = add a new column */
   column?: ColumnInfo;
+  /** Add: start with this position (phpMyAdmin's "Add column after …") */
+  initialPosition?: 'first' | 'end' | { after: string };
   onClose: () => void;
   onDone: (r: AlterSuccess) => void;
 }
@@ -29,11 +31,13 @@ const DEFAULT_LABELS: Record<DefaultKind, string> = {
   expression: 'Expression',
 };
 
-export function ColumnDialog({ database, structure, dialect, column, onClose, onDone }: Props) {
+export function ColumnDialog({ database, structure, dialect, column, initialPosition, onClose, onDone }: Props) {
   const isEdit = !!column;
   const [def, setDef] = useState<ColumnDef>(() => (column ? columnInfoToDef(column, dialect) : emptyColumnDef()));
   // Edit: keep position unless changed. Add: append at the end.
-  const [position, setPosition] = useState<string>('keep');
+  const [position, setPosition] = useState<string>(
+    !initialPosition || initialPosition === 'end' ? 'keep' : initialPosition === 'first' ? 'first' : `after:${initialPosition.after}`,
+  );
   const [options, setOptions] = useState<AlterOptions>({ algorithm: 'DEFAULT', lock: 'DEFAULT' });
   const { apply, pending, error } = useAlterTable(database, structure.table.name);
   const typesId = useId();
