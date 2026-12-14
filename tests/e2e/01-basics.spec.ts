@@ -8,6 +8,21 @@ test.describe('basics', () => {
     }
   });
 
+  test('the open database can be folded with its minus button', async ({ page }) => {
+    await page.goto('/db/summit_store/tables/orders');
+    const item = page.locator('li[role=treeitem]', { has: page.getByRole('button', { name: /(Collapse|Expand) summit_store$/ }) });
+    await expect(item).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('button', { name: 'Collapse summit_store' }).click();
+    await expect(item).toHaveAttribute('aria-expanded', 'false');
+    await page.getByRole('button', { name: 'Expand summit_store' }).click();
+    await expect(item).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('button', { name: 'Collapse summit_store' }).click();
+    // Opening the database again unfolds it
+    await page.goto('/db/warehouse');
+    await page.goto('/db/summit_store');
+    await expect(item).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('browse shows rows and the total', async ({ page }) => {
     await page.goto('/db/summit_store/tables/orders');
     await expect(page.getByText(/1,212 total/)).toBeVisible();

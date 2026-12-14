@@ -42,8 +42,15 @@ export function NavTree({ databases, sessions, presets }: { databases: string[];
     }
   }, []);
 
-  // The database being viewed is always expanded (like phpMyAdmin)
-  const isOpen = (db: string) => expanded.has(db) || db === currentDb;
+  // The database being viewed opens automatically (like phpMyAdmin), but its "−" can still fold it.
+  // That choice lasts until you open another database.
+  const [currentFolded, setCurrentFolded] = useState(false);
+  const [seenDb, setSeenDb] = useState(currentDb);
+  if (seenDb !== currentDb) {
+    setSeenDb(currentDb);
+    setCurrentFolded(false);
+  }
+  const isOpen = (db: string) => expanded.has(db) || (db === currentDb && !currentFolded);
   const persist = (next: Set<string>) => {
     try {
       localStorage.setItem(EXPANDED_KEY, JSON.stringify([...next]));
@@ -52,13 +59,16 @@ export function NavTree({ databases, sessions, presets }: { databases: string[];
     }
     return next;
   };
-  const toggle = (db: string) =>
+  const toggle = (db: string) => {
+    const open = isOpen(db);
+    if (db === currentDb) setCurrentFolded(open);
     setExpanded((s) => {
       const next = new Set(s);
-      if (isOpen(db)) next.delete(db);
+      if (open) next.delete(db);
       else next.add(db);
       return persist(next);
     });
+  };
 
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -107,7 +117,10 @@ export function NavTree({ databases, sessions, presets }: { databases: string[];
             className={cn(iconBtn, 'ml-auto')}
             title="Collapse all"
             aria-label="Collapse all"
-            onClick={() => setExpanded(persist(new Set()))}
+            onClick={() => {
+              setExpanded(persist(new Set()));
+              setCurrentFolded(true);
+            }}
           >
             <MinusSquare className="h-4 w-4" />
           </button>
