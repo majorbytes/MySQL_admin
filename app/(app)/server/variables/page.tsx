@@ -1,13 +1,13 @@
-import { getGlobal } from '@/lib/server/info';
+import { listVariables } from '@/lib/server/variables';
 import { Page, PageTitle } from '@/components/pma/panel';
-import { VariablesTable } from '@/components/server/variables-table';
+import { VariablesEditor } from '@/components/server/variables-editor';
 
 export default async function VariablesPage() {
-  const vars = await getGlobal('VARIABLES');
+  const { rows, canSet, persist } = await listVariables();
   return (
     <Page>
       <PageTitle>Server variables and settings</PageTitle>
-      <VariablesTable data={vars} label="Variable" />
+      <VariablesEditor rows={rows} canSet={canSet} persistAvailable={persist} />
     </Page>
   );
 }

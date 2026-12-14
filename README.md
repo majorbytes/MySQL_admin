@@ -18,7 +18,7 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 - Several servers at once: switch between signed-in servers without signing in again; saved servers (yours, in the browser, and the administrator's `DB_SERVERS`)
 - Routines, triggers and events: add, edit (with automatic restore if the new version is refused), drop and export stored procedures and functions, triggers and scheduled events; execute routines with parameter values and see their result sets and OUT parameters; turn the event scheduler on or off
 - User accounts like phpMyAdmin: add users, edit global / database / table privileges as checkbox grids, change passwords, lock/unlock, rename and remove accounts
-- Server status, process list (with kill) and variables
+- Server status, process list (with kill), and variables you can edit (SET GLOBAL, or SET PERSIST on MySQL 8) with type-aware inputs, ranges and read-only markers
 - Every destructive action shows the exact SQL before it runs
 - Dark theme, plus a light theme modelled on phpMyAdmin's pmahomme
 - Built-in, searchable online help with context-aware links and (?) tips on tricky options
