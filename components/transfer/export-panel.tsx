@@ -21,6 +21,7 @@ export function ExportPanel({ database, tables, initialSelected }: { database: s
   const [routines, setRoutines] = useState(true);
   const [events, setEvents] = useState(true);
   const [gzip, setGzip] = useState(true);
+  const [format, setFormat] = useState<'sql' | 'json' | 'xlsx'>('sql');
 
   const all = selected.size === tables.length;
   const size = useMemo(
@@ -35,9 +36,10 @@ export function ExportPanel({ database, tables, initialSelected }: { database: s
       return next;
     });
 
+  const sql = format === 'sql';
   const href = exportUrl({
     database,
-    format: 'sql',
+    format,
     tables: all ? undefined : [...selected],
     structure,
     data,
@@ -45,17 +47,18 @@ export function ExportPanel({ database, tables, initialSelected }: { database: s
     triggers: structure && triggers,
     routines: structure && routines,
     events: structure && events,
-    gzip,
+    gzip: format !== 'xlsx' && gzip,
   });
-  const disabled = selected.size === 0 || (!structure && !data);
+  const disabled = selected.size === 0 || (sql && !structure && !data);
+  const ext = format === 'xlsx' ? '.xlsx' : `.${format}${gzip ? '.gz' : ''}`;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Export database</CardTitle>
         <CardDescription>
-          SQL dump of <span className="font-mono">{database}</span>, read from one consistent snapshot. Streams straight to
-          your downloads, so large databases are fine.
+          <span className="font-mono">{database}</span> as a SQL dump, JSON or an Excel workbook, read from one consistent
+          snapshot. Streams straight to your downloads, so large databases are fine.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -87,28 +90,55 @@ export function ExportPanel({ database, tables, initialSelected }: { database: s
           </ScrollArea>
         </div>
 
+        <fieldset className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          <legend className="sr-only">Format</legend>
+          <span className="font-medium">Format</span>
+          {(
+            [
+              ['sql', 'SQL'],
+              ['json', 'JSON'],
+              ['xlsx', 'Excel (.xlsx)'],
+            ] as const
+          ).map(([v, l]) => (
+            <label key={v} className="flex items-center gap-2">
+              <input type="radio" name="ex-format" checked={format === v} onChange={() => setFormat(v)} /> {l}
+            </label>
+          ))}
+        </fieldset>
+
+        {format !== 'sql' && (
+          <p className="text-xs text-muted-foreground">
+            {format === 'json'
+              ? 'Data only: one JSON object with an array of rows per table. Numbers stay numbers, DECIMAL values are strings so no digit is lost, binary values are 0x… hex.'
+              : 'Data only: one sheet per table with a bold, frozen header row. Dates become real Excel dates; numbers longer than 15 digits stay text so Excel doesn’t round them.'}
+          </p>
+        )}
+
         <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
+          {sql && <>
           <Opt id="ex-structure" label="Structure (CREATE TABLE)" checked={structure} onChange={setStructure} />
           <Opt id="ex-data" label="Data (INSERT)" checked={data} onChange={setData} />
           <Opt id="ex-drop" label="Add DROP TABLE IF EXISTS" checked={dropTable} onChange={setDropTable} disabled={!structure} />
           <Opt id="ex-triggers" label="Triggers" checked={triggers} onChange={setTriggers} disabled={!structure} />
           <Opt id="ex-routines" label="Procedures and functions" checked={routines} onChange={setRoutines} disabled={!structure} />
           <Opt id="ex-events" label="Events" checked={events} onChange={setEvents} disabled={!structure} />
-          <Opt id="ex-gzip" label="Compress (.gz)" checked={gzip} onChange={setGzip} />
+          </>}
+          {format !== 'xlsx' && <Opt id="ex-gzip" label="Compress (.gz)" checked={gzip} onChange={setGzip} />}
         </div>
 
         <div className="flex items-center gap-4">
           <Button asChild disabled={disabled} aria-disabled={disabled}>
             <a href={disabled ? undefined : href} download>
-              <Download className="mr-1 h-4 w-4" aria-hidden /> Download .sql{gzip ? '.gz' : ''}
+              <Download className="mr-1 h-4 w-4" aria-hidden /> Download {ext}
             </a>
           </Button>
           <span className="text-xs text-muted-foreground">~{formatBytes(size)} of table data before compression</span>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Not included: stored procedures, functions, triggers and events (use mysqldump --routines --triggers for those).
-          Views are recreated without their DEFINER so the dump restores on any server.
-        </p>
+        {sql && (
+          <p className="text-xs text-muted-foreground">
+            Views, triggers, procedures, functions and events are written without their DEFINER so the dump restores on any server.
+          </p>
+        )}
       </CardContent>
     </Card>
   );

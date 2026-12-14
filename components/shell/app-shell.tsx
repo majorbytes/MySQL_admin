@@ -2,6 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavTree } from './nav-tree';
 import { ContextBar } from './context-bar';
+import type { PresetInfo } from './server-switcher';
+import { setServerScope } from '@/lib/server-scope';
+import { commitPendingServer } from '@/lib/saved-servers';
+import type { SessionInfo } from '@/lib/db/types';
 
 const WIDTH_KEY = 'dbx:nav-width';
 const MIN = 180;
@@ -11,8 +15,22 @@ const MAX = 560;
  * phpMyAdmin layout: a resizable navigation panel on the left (logo, quick links, database tree)
  * and the main frame on the right (breadcrumb bar + context tabs + page content).
  */
-export function AppShell({ host, databases, children }: { host: string; databases: string[]; children: React.ReactNode }) {
+export function AppShell({
+  host, scope, current, sessions, presets, databases, children,
+}: {
+  host: string;
+  /** Per-server key for browser-side data (Recent, history, drafts). */
+  scope: string;
+  current: { host: string; port: number; user: string };
+  sessions: SessionInfo[];
+  presets: PresetInfo[];
+  databases: string[];
+  children: React.ReactNode;
+}) {
+  // Set during render so children read the right server's data on their first effect
+  setServerScope(scope);
   const [width, setWidth] = useState(250);
+  useEffect(() => commitPendingServer(current), [current]);
   const dragging = useRef(false);
 
   useEffect(() => {
@@ -49,7 +67,7 @@ export function AppShell({ host, databases, children }: { host: string; database
   return (
     <div className="flex h-dvh overflow-hidden">
       <aside style={{ width }} className="relative shrink-0 border-r bg-nav">
-        <NavTree databases={databases} />
+        <NavTree databases={databases} sessions={sessions} presets={presets} />
         <div
           role="separator"
           aria-orientation="vertical"

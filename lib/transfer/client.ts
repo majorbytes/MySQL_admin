@@ -4,7 +4,7 @@ import type { Delimiter, NullMarker } from './csv';
 export interface ExportOptions {
   database: string;
   tables?: string[];
-  format: 'sql' | 'csv';
+  format: 'sql' | 'csv' | 'json' | 'xlsx';
   structure?: boolean;
   data?: boolean;
   dropTable?: boolean;

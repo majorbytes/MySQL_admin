@@ -8,6 +8,8 @@ import {
   SquareTerminal, Table2, X,
 } from 'lucide-react';
 import { disconnectAction } from '@/app/actions/connection';
+import type { SessionInfo } from '@/lib/db/types';
+import { ServerSwitcher, type PresetInfo } from './server-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useNavTables, useRefreshSchema } from '@/hooks/use-nav-tables';
 import { decodeParam } from '@/lib/params';
@@ -21,7 +23,7 @@ const iconBtn =
   'inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
 
 /** phpMyAdmin's navigation panel: logo, quick icons, Recent, and the expandable database tree. */
-export function NavTree({ databases }: { databases: string[] }) {
+export function NavTree({ databases, sessions, presets }: { databases: string[]; sessions: SessionInfo[]; presets: PresetInfo[] }) {
   const params = useParams<{ database?: string; table?: string }>();
   const currentDb = params.database ? decodeParam(params.database) : null;
   const currentTable = params.table ? decodeParam(params.table) : null;
@@ -79,7 +81,7 @@ export function NavTree({ databases }: { databases: string[] }) {
           <button
             type="button"
             className={iconBtn}
-            title="Log out"
+            title="Log out of this server"
             aria-label="Log out"
             disabled={leaving}
             onClick={() => startLeave(() => disconnectAction())}
@@ -97,6 +99,7 @@ export function NavTree({ databases }: { databases: string[] }) {
             <CircleHelp className="h-4 w-4" />
           </a>
         </div>
+        <ServerSwitcher sessions={sessions} presets={presets} />
         <div className="flex items-center gap-1">
           <RecentMenu />
           <button

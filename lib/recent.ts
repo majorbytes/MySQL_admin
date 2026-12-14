@@ -1,7 +1,9 @@
 'use client';
 // "Recent" tables list (phpMyAdmin's Recent tab), kept per browser in localStorage.
 
-const KEY = 'dbx:recent-tables';
+import { scoped } from './server-scope';
+
+const BASE = 'dbx:recent-tables';
 const MAX = 15;
 const EVENT = 'dbx:recent-changed';
 
@@ -12,7 +14,7 @@ export interface RecentTable {
 
 export function loadRecent(): RecentTable[] {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    const v = JSON.parse(localStorage.getItem(scoped(BASE)) ?? localStorage.getItem(BASE) ?? '[]' /* before v0.5: not per server */);
     return Array.isArray(v) ? v.filter((r) => typeof r?.database === 'string' && typeof r?.table === 'string') : [];
   } catch {
     return [];
@@ -22,7 +24,7 @@ export function loadRecent(): RecentTable[] {
 export function pushRecent(entry: RecentTable): void {
   try {
     const next = [entry, ...loadRecent().filter((r) => r.database !== entry.database || r.table !== entry.table)].slice(0, MAX);
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(scoped(BASE), JSON.stringify(next));
     window.dispatchEvent(new Event(EVENT));
   } catch {
     // storage unavailable (private mode / quota): Recent is a convenience only

@@ -212,3 +212,78 @@ export async function* sqlDump(
     '',
   ].join('\n');
 }
+
+/* ---------------- JSON ---------------- */
+
+const SAFE_INT = /^-?\d{1,15}$/;
+
+/** One JSON value per cell: numbers stay numbers when exact, DECIMAL stays a string, JSON columns are embedded. */
+function jsonValue(v: unknown, dataType: string): string {
+  if (v === null || v === undefined) return 'null';
+  if (Buffer.isBuffer(v)) return JSON.stringify(`0x${v.toString('hex')}`);
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'null';
+  const s = String(v);
+  const t = dataType.toLowerCase();
+  if (t === 'json') {
+    try {
+      JSON.parse(s);
+      return s;
+    } catch {
+      return JSON.stringify(s);
+    }
+  }
+  if (/^(tinyint|smallint|mediumint|int|integer|bigint|year)$/.test(t) && SAFE_INT.test(s)) return s;
+  return JSON.stringify(s);
+}
+
+async function* jsonRows(conn: Connection, s: TableStructure, params: ExportParams, indent: string): AsyncGenerator<string> {
+  const columns = s.columns.map((c) => c.name);
+  const keys = columns.map((c) => JSON.stringify(c));
+  const { sql, values } = selectSql(s, columns, params);
+  let first = true;
+  yield '[';
+  for await (const row of streamRows(conn, sql, values)) {
+    yield `${first ? '' : ','}\n${indent}  {${row.map((v, i) => `${keys[i]}: ${jsonValue(v, s.columns[i].dataType)}`).join(', ')}}`;
+    first = false;
+  }
+  yield first ? ']' : `\n${indent}]`;
+}
+
+/**
+ * JSON export. One table: an array of row objects. Several: {"database", "exported", "tables": {name: [rows]}}.
+ * Binary values are "0x…" hex (as in CSV), DECIMAL and very large integers are strings so no digit is lost.
+ */
+export async function* jsonExport(conn: Connection, database: string, structures: TableStructure[], params: ExportParams): AsyncGenerator<string> {
+  if (structures.length === 1) {
+    yield* jsonRows(conn, structures[0], params, '');
+    yield '\n';
+    return;
+  }
+  yield `{\n  "database": ${JSON.stringify(database)},\n  "exported": ${JSON.stringify(new Date().toISOString())},\n  "tables": {`;
+  for (let i = 0; i < structures.length; i++) {
+    yield `${i ? ',' : ''}\n    ${JSON.stringify(structures[i].table.name)}: `;
+    yield* jsonRows(conn, structures[i], params, '    ');
+  }
+  yield '\n  }\n}\n';
+}
+
+/* ---------------- Excel ---------------- */
+
+/** Excel workbook: one sheet per table (views included), header row in bold, frozen. */
+export async function* xlsxExport(conn: Connection, structures: TableStructure[], params: ExportParams): AsyncGenerator<Uint8Array> {
+  const { XlsxWriter, xlsxKind } = await import('./xlsx');
+  const w = new XlsxWriter();
+  for (const s of structures) {
+    w.nextTable();
+    w.startSheet(s.table.name, s.columns.map((c) => ({ name: c.name, kind: xlsxKind(c.dataType) })));
+    const { sql, values } = selectSql(s, s.columns.map((c) => c.name), params);
+    let n = 0;
+    for await (const row of streamRows(conn, sql, values)) {
+      w.writeRow(row);
+      if (++n % 500 === 0) for (const c of w.drain()) yield c;
+    }
+    for (const c of w.drain()) yield c;
+  }
+  w.finish();
+  for (const c of w.drain()) yield c;
+}

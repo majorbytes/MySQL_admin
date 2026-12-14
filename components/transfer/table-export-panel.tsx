@@ -15,7 +15,7 @@ const cell = 'h-8 rounded-md border bg-background px-2 text-sm outline-none focu
 
 /** Table Export tab: format choice (SQL / CSV) with its options, optionally limited to the Browse filters. */
 export function TableExportPanel({ database, table, isView, filters }: { database: string; table: string; isView: boolean; filters: Filter[] }) {
-  const [format, setFormat] = useState<'sql' | 'csv'>('sql');
+  const [format, setFormat] = useState<'sql' | 'csv' | 'json' | 'xlsx'>('sql');
   const [useFilters, setUseFilters] = useState(filters.length > 0);
   const [structure, setStructure] = useState(true);
   const [data, setData] = useState(!isView);
@@ -32,7 +32,9 @@ export function TableExportPanel({ database, table, isView, filters }: { databas
   const href =
     format === 'csv'
       ? exportUrl({ database, tables: [table], format: 'csv', delimiter, nullAs, bom, filters: active, gzip })
-      : exportUrl({ database, tables: [table], format: 'sql', structure: sqlStructure, data: data && !isView, dropTable, triggers: sqlStructure && triggers && !isView, gzip, filters: active });
+      : format === 'json' || format === 'xlsx'
+        ? exportUrl({ database, tables: [table], format, filters: active, gzip: format === 'json' && gzip })
+        : exportUrl({ database, tables: [table], format: 'sql', structure: sqlStructure, data: data && !isView, dropTable, triggers: sqlStructure && triggers && !isView, gzip, filters: active });
   const disabled = format === 'sql' && !sqlStructure && !(data && !isView);
 
   return (
@@ -41,6 +43,8 @@ export function TableExportPanel({ database, table, isView, filters }: { databas
         <div className="flex gap-6 text-sm">
           <label className="flex items-center gap-2"><input type="radio" name="fmt" checked={format === 'sql'} onChange={() => setFormat('sql')} /> SQL</label>
           <label className="flex items-center gap-2"><input type="radio" name="fmt" checked={format === 'csv'} onChange={() => setFormat('csv')} /> CSV</label>
+          <label className="flex items-center gap-2"><input type="radio" name="fmt" checked={format === 'json'} onChange={() => setFormat('json')} /> JSON</label>
+          <label className="flex items-center gap-2"><input type="radio" name="fmt" checked={format === 'xlsx'} onChange={() => setFormat('xlsx')} /> Excel (.xlsx)</label>
         </div>
       </Panel>
 
@@ -65,6 +69,19 @@ export function TableExportPanel({ database, table, isView, filters }: { databas
             <Opt id="xgz" label="Compress (.gz)" checked={gzip} onChange={setGzip} />
             {active.length > 0 && <p className="text-xs text-muted-foreground sm:col-span-2">Filtered exports contain data only.</p>}
           </div>
+        ) : format === 'json' ? (
+          <div className="grid gap-3 text-sm sm:grid-cols-2">
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              An array of row objects. Numbers stay numbers, DECIMAL values are strings so no digit is lost, JSON columns are
+              embedded as JSON, binary values are 0x… hex.
+            </p>
+            <Opt id="xgz3" label="Compress (.gz)" checked={gzip} onChange={setGzip} />
+          </div>
+        ) : format === 'xlsx' ? (
+          <p className="text-xs text-muted-foreground">
+            One sheet with a bold, frozen header row. Dates become real Excel dates; numbers longer than 15 digits stay text so
+            Excel doesn&apos;t round them. Over 1,048,576 rows continue on a second sheet.
+          </p>
         ) : (
           <div className="grid gap-3 text-sm sm:grid-cols-2">
             <label className="flex items-center justify-between gap-3">

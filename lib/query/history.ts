@@ -1,18 +1,20 @@
 // Per-browser query history and editor drafts. localStorage can be unavailable
 // (private mode, quota, sandboxed iframes), so every access is guarded.
 
+import { scoped } from '@/lib/server-scope';
+
 export interface HistoryEntry {
   sql: string;
   at: number;
 }
 
 const MAX_ENTRIES = 30;
-const historyKey = (database: string) => `dbx:history:${database}`;
-const draftKey = (key: string) => `dbx:draft:${key}`;
+const historyKey = (database: string) => scoped(`dbx:history:${database}`);
+const draftKey = (key: string) => scoped(`dbx:draft:${key}`);
 
 export function loadHistory(database: string): HistoryEntry[] {
   try {
-    const raw = localStorage.getItem(historyKey(database));
+    const raw = localStorage.getItem(historyKey(database)) ?? localStorage.getItem(`dbx:history:${database}`); // before v0.5: not per server
     const parsed = raw ? (JSON.parse(raw) as HistoryEntry[]) : [];
     return Array.isArray(parsed) ? parsed.filter((e) => typeof e?.sql === 'string') : [];
   } catch {

@@ -1,12 +1,16 @@
 import { redirect } from 'next/navigation';
-import { getSession } from '@/lib/auth/session';
+import { getSession, listSessions } from '@/lib/auth/session';
+import { listServerPresets } from '@/lib/servers';
 import { listDatabases } from '@/lib/db/connection';
 import { ConnectForm } from '@/components/connection/connect-form';
 import { ThemeToggle } from '@/components/theme-toggle';
 
-export default async function ConnectPage() {
-  // Already connected (valid cookie + server reachable) → straight to the server home page
-  if (await getSession()) {
+export default async function ConnectPage({ searchParams }: PageProps<'/connect'>) {
+  const sp = await searchParams;
+  const adding = sp.add === '1';
+  // Already connected (valid cookie + server reachable) → straight to the server home page,
+  // unless you are signing in to another server
+  if (!adding && (await getSession())) {
     const reachable = await listDatabases().then(() => true, () => false);
     if (reachable) redirect('/server');
   }
@@ -18,7 +22,13 @@ export default async function ConnectPage() {
         <span className="text-link">MySQL</span>
         <span className="text-amber-500">Admin</span>
       </p>
-      <ConnectForm />
+      <ConnectForm
+        presets={listServerPresets()}
+        sessions={await listSessions()}
+        initialPreset={typeof sp.preset === 'string' ? sp.preset : undefined}
+        initialSaved={typeof sp.saved === 'string' ? sp.saved : undefined}
+        adding={adding}
+      />
       <p className="text-[13px] text-muted-foreground">
         New here?{' '}
         <a href="/help/getting-started#signing-in" target="_blank" rel="noreferrer" className="text-link hover:underline">

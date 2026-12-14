@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import { ConnectionConfigSchema, type ActionResult } from '@/lib/db/types';
-import { setSession, clearSession, getSession, poolId } from '@/lib/auth/session';
+import { setSession, clearSession, clearAllSessions, poolId, switchSession } from '@/lib/auth/session';
 import { baseOptions, closePool } from '@/lib/db/pool-registry';
 import { assertHostAllowed } from '@/lib/db/host-policy';
 import { listDatabases } from '@/lib/db/connection';
@@ -23,6 +23,8 @@ function mapMysqlError(err: unknown): { error: string; code?: string } {
       return { error: 'Host not found.', code };
     case 'HANDSHAKE_SSL_ERROR':
       return { error: 'TLS handshake failed.', code };
+    case 'HANDSHAKE_NO_SSL_SUPPORT':
+      return { error: "The server doesn't support TLS. Untick Require TLS, or enable TLS on the database server.", code };
     default:
       return { error: 'Could not connect to the server.', code };
   }
@@ -60,7 +62,8 @@ export async function connectAction(
     await probe?.end().catch(() => {});
   }
 
-  await setSession(cfg);
+  const { dropped } = await setSession(cfg);
+  if (dropped) await closePool(poolId(dropped)).catch(() => {});
   redirect('/server'); // phpMyAdmin lands on the server home page after login
 }
 
@@ -75,9 +78,21 @@ export async function refreshDatabasesAction(): Promise<ActionResult<string[]>> 
   }
 }
 
+/** Signs out of the current server. If you are signed in to others, the next one becomes current. */
 export async function disconnectAction(): Promise<never> {
-  const cfg = await getSession();
-  if (cfg) await closePool(poolId(cfg));
-  await clearSession();
+  const { removed, remaining } = await clearSession();
+  if (removed) await closePool(poolId(removed)).catch(() => {});
+  redirect(remaining ? '/server' : '/connect');
+}
+
+/** Signs out of every server. */
+export async function disconnectAllAction(): Promise<never> {
+  for (const cfg of await clearAllSessions()) await closePool(poolId(cfg)).catch(() => {});
   redirect('/connect');
+}
+
+/** Makes another signed-in server current (no password needed: it is in the session already). */
+export async function switchServerAction(id: string): Promise<ActionResult<null>> {
+  if (typeof id !== 'string' || id.length > 40) return { ok: false, error: 'Invalid server' };
+  return (await switchSession(id)) ? { ok: true, data: null } : { ok: false, error: 'You are no longer signed in to that server. Sign in again.' };
 }

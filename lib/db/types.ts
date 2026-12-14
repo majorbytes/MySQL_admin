@@ -11,10 +11,27 @@ export const ConnectionConfigSchema = z.object({
 });
 export type ConnectionConfig = z.infer<typeof ConnectionConfigSchema>;
 
-export interface SessionPayload {
-  v: 1;
+/** One signed-in server inside the session cookie. */
+export interface SessionEntry {
   cfg: ConnectionConfig;
   exp: number; // epoch ms
+}
+
+/** v2: several servers at once (switch without signing in again); v1 cookies are read as one entry. */
+export interface SessionPayload {
+  v: 2;
+  list: SessionEntry[];
+  active: number;
+}
+
+/** What the UI may know about a signed-in server: never the password. */
+export interface SessionInfo {
+  id: string;
+  host: string;
+  port: number;
+  user: string;
+  ssl: boolean;
+  active: boolean;
 }
 
 export type ActionResult<T> =

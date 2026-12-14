@@ -6,7 +6,7 @@ import { getTableStructure, listTables } from '@/lib/explorer/metadata';
 import type { TableStructure } from '@/lib/explorer/types';
 import { attachment, jsonError } from '@/lib/http';
 import { cancelQuery, registerQuery, unregisterQuery } from '@/lib/query/registry';
-import { beginSnapshot, chunked, csvExport, openExportConnection, sqlDump } from '@/lib/transfer/export';
+import { beginSnapshot, chunked, csvExport, jsonExport, openExportConnection, sqlDump, xlsxExport } from '@/lib/transfer/export';
 import { ExportParamsSchema } from '@/lib/transfer/types';
 
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
@@ -45,9 +45,18 @@ export async function GET(req: NextRequest) {
   }
   registerQuery(exportId, { ownerPoolId: poolId(cfg), cfg, threadId: conn.threadId, cancelled: false, timedOut: false, startedAt: Date.now() });
 
-  const source =
-    params.format === 'csv' ? csvExport(conn, structures[0], params) : sqlDump(conn, params.database, serverVersion, structures, params);
-  const iter = chunked(source);
+  // Excel is already a zip: compressing it again gains nothing
+  if (params.format === 'xlsx') params.gzip = false;
+  const iter: AsyncGenerator<string | Uint8Array> =
+    params.format === 'xlsx'
+      ? xlsxExport(conn, structures, params)
+      : chunked(
+          params.format === 'csv'
+            ? csvExport(conn, structures[0], params)
+            : params.format === 'json'
+              ? jsonExport(conn, params.database, structures, params)
+              : sqlDump(conn, params.database, serverVersion, structures, params),
+        );
   const enc = new TextEncoder();
   const cleanup = () => {
     unregisterQuery(exportId);
@@ -62,7 +71,7 @@ export async function GET(req: NextRequest) {
           cleanup();
           controller.close();
         } else {
-          controller.enqueue(enc.encode(value));
+          controller.enqueue(typeof value === 'string' ? enc.encode(value) : value);
         }
       } catch (err) {
         // Headers are already sent: fail the download so a truncated file is never mistaken for a complete one
@@ -80,10 +89,16 @@ export async function GET(req: NextRequest) {
   if (params.gzip) body = body.pipeThrough(new CompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
 
   const base = names.length === 1 ? `${params.database}-${names[0]}` : params.database;
-  const ext = (params.format === 'csv' ? '.csv' : '.sql') + (params.gzip ? '.gz' : '');
+  const ext = `.${params.format}${params.gzip ? '.gz' : ''}`;
+  const TYPES = {
+    sql: 'application/sql; charset=utf-8',
+    csv: 'text/csv; charset=utf-8',
+    json: 'application/json; charset=utf-8',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  };
   return new Response(body, {
     headers: {
-      'Content-Type': params.gzip ? 'application/gzip' : params.format === 'csv' ? 'text/csv; charset=utf-8' : 'application/sql; charset=utf-8',
+      'Content-Type': params.gzip ? 'application/gzip' : TYPES[params.format],
       'Content-Disposition': attachment(`${base}-${stamp()}${ext}`),
       'Cache-Control': 'no-store',
       'X-Accel-Buffering': 'no',

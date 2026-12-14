@@ -20,7 +20,7 @@ const jsonOf = <T extends z.ZodType>(schema: T) =>
 export const ExportParamsSchema = z.object({
   database: identifier,
   tables: jsonOf(z.array(identifier).max(10_000)), // undefined = all tables + views
-  format: z.enum(['sql', 'csv']).default('sql'),
+  format: z.enum(['sql', 'csv', 'json', 'xlsx']).default('sql'),
   structure: flag(true),
   data: flag(true),
   dropTable: flag(true),
