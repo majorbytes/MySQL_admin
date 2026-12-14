@@ -2,9 +2,7 @@
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import {
-  Activity, ArrowDownToLine, Braces, CircleHelp, Clock, Zap, ArrowUpFromLine, Columns3, Database, Eye, FileCode2, Gauge, ListTree, PencilRuler,
-  Plus, Search, Server, Settings2, SlidersHorizontal, SquareTerminal, Table2, Users, Workflow, Wrench,
-  type LucideIcon,
+  Activity, ArrowDownToLine, ArrowUpFromLine, Braces, CircleHelp, Clock, Columns3, Database, Eye, FileCode2, Filter, Gauge, ListTree, PencilRuler, Plus, Search, Server, Settings2, SlidersHorizontal, SquareTerminal, Table2, Users, Workflow, Wrench, Zap, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { decodeParam } from '@/lib/params';
@@ -38,6 +36,7 @@ function databaseTabs(db: string): Tab[] {
     { label: 'Structure', href: b, icon: ListTree },
     { label: 'SQL', href: `${b}/sql`, icon: SquareTerminal },
     { label: 'Search', href: `${b}/search`, icon: Search },
+    { label: 'Query', href: `${b}/query`, icon: Filter },
     { label: 'Export', href: `${b}/export`, icon: ArrowUpFromLine },
     { label: 'Import', href: `${b}/import`, icon: ArrowDownToLine },
     { label: 'Operations', href: `${b}/operations`, icon: Wrench },

@@ -8,6 +8,7 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 
 - Browse, sort, filter, search, insert, edit, copy and delete rows; BLOB downloads and image thumbnails
 - Database-wide search (any/all words, phrase or regular expression, live progress)
+- Query builder (Database › Query): multi-table query by example with joins filled in from foreign keys, criteria, aggregates and sorting
 - Designer: drag-and-drop diagram of tables and foreign keys, exportable as SVG, PNG or PDF
 - Create and edit views
 - SQL editor with autocomplete, streamed results (every result set of a CALL), cancel, read-only mode, history and bookmarks (saved queries, private or shared)
@@ -18,6 +19,7 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 - Several servers at once: switch between signed-in servers without signing in again; saved servers (yours, in the browser, and the administrator's `DB_SERVERS`)
 - Routines, triggers and events: add, edit (with automatic restore if the new version is refused), drop and export stored procedures and functions, triggers and scheduled events; execute routines with parameter values and see their result sets and OUT parameters; turn the event scheduler on or off
 - User accounts like phpMyAdmin: add users, edit global / database / table privileges as checkbox grids, change passwords, lock/unlock, rename and remove accounts
+- Live server monitor with scrolling charts (connections, queries/s, statements, traffic, row operations, slow queries) and an Advisor with tuning suggestions
 - Server status, process list (with kill), and variables you can edit (SET GLOBAL, or SET PERSIST on MySQL 8) with type-aware inputs, ranges and read-only markers
 - Every destructive action shows the exact SQL before it runs
 - Dark theme, plus a light theme modelled on phpMyAdmin's pmahomme
@@ -64,7 +66,8 @@ Then open `http://<server>:<APP_PORT>` and sign in with a MySQL or MariaDB accou
 | 4. Schema editor | ✅ `alterTableAction` (structured ops → DDL, lock-wait timeout) | ✅ phpMyAdmin-style Structure tab: Change/Drop/index links per column, With selected, add column at a position, index list with Edit/Drop, table information, Relation view (foreign keys), live SQL preview, ALGORITHM/LOCK |
 | 5. Import / export | ✅ Streaming export (`/api/export`), upload-then-run import with NDJSON progress | ✅ Server / database / table Export and Import tabs (SQL & CSV, mapping preview, progress, cancel; table export can use the Browse filters) |
 | Operations | ✅ `app/actions/server.ts`, `app/actions/tables.ts` (validated names → DDL) | ✅ Create, rename, copy and drop databases; create table, rename/move/copy/empty/drop table, table options, maintenance, kill process |
-| Server pages | ✅ `lib/server/info.ts` | ✅ Server info, Databases, Status, Processes, Variables |
+| Server pages | ✅ `lib/server/info.ts`, `/api/status`, `lib/server/advisor.ts` | ✅ Server info, Databases, Status, Monitor (live charts), Advisor, Processes, Variables |
+| Query builder | ✅ `lib/query-builder/build.ts` (pure; joins along foreign keys) | ✅ Database › Query: query-by-example grid, Use tables, live SQL, Submit / Edit in SQL tab |
 | Routines, triggers, events | ✅ `app/actions/programs.ts` (structured definitions → CREATE; CREATE OR REPLACE on MariaDB, DROP + CREATE with automatic restore on MySQL; ALTER EVENT) | ✅ Database › Routines / Events / Triggers and Table › Triggers: list, add, edit, drop, export (DELIMITER-wrapped), execute routines, event scheduler switch |
 | User accounts | ✅ `app/actions/users.ts` (dry run → confirm → run; privileges diffed into GRANT/REVOKE; passwords masked) | ✅ Overview with lock/unlock and remove, Add user account, Edit privileges (Global / Database / Table / Change password / Login information) |
 | Row editing | ✅ `app/actions/rows.ts` (prepared statements, optimistic conflict check) | ✅ Insert / edit / duplicate / delete in Browse (tables with a primary key) |
@@ -183,6 +186,17 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **BLOBs** (`/api/blob`): a value is fetched by the row's primary key (tables with one), up to 64 MB. Only PNG/JPEG/GIF/WebP/BMP (recognized by their bytes) may be shown inline; everything else downloads as an attachment, with `nosniff` and a sandboxing CSP.
 - Next.js 16: request interception lives in `proxy.ts` (formerly `middleware.ts`).
 
+## Tests
+
+End-to-end browser tests (Playwright) live in `tests/e2e`. GitHub Actions runs them on every push and pull request against **MySQL 8.4** and **MariaDB 11.4** (`.github/workflows/e2e.yml`), with the demo databases from `tests/fixtures/seed.sql`.
+
+To run them yourself against a disposable test server, see [tests/README.md](tests/README.md). In short: load `tests/fixtures/seed.sql` and `users.sql`, start the app, then
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
 ## Project layout
 
 ```
@@ -210,6 +224,10 @@ lib/
   explorer/           Metadata + row queries
   server/             Server info, status, variables, processes, users
   query/              Statement splitter, executor, registry
+  query-builder/      Database › Query SQL generator
+tests/
+  e2e/                Playwright tests
+  fixtures/           Demo databases and test accounts
 ```
 
 ## License

@@ -14,9 +14,9 @@ import { NUMERIC, setVariableSql, variableLiteral, type VariableRow } from '@/li
 const selectCls = 'h-8 rounded-md border bg-background px-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** Server › Variables, phpMyAdmin style: filter, and Edit on each variable when you may SET GLOBAL. */
-export function VariablesEditor({ rows, canSet, persistAvailable }: { rows: VariableRow[]; canSet: boolean; persistAvailable: boolean }) {
+export function VariablesEditor({ rows, canSet, persistAvailable, initialFilter = '' }: { rows: VariableRow[]; canSet: boolean; persistAvailable: boolean; initialFilter?: string }) {
   const router = useRouter();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialFilter);
   const [editing, setEditing] = useState<string | null>(null);
   const [done, setDone] = useState<{ sql: string[]; name: string; value: string; persist: boolean } | null>(null);
 

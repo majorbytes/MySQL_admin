@@ -41,9 +41,11 @@ interface Props {
   columns?: string[];
   /** Start from initialSql even if a saved draft exists (e.g. "Edit" from Browse) */
   preferInitial?: boolean;
+  /** Run initialSql once when the page opens (Database › Query "Submit query") */
+  autoRun?: boolean;
 }
 
-export function QueryRunner({ database, draftKey, initialSql = '', schema, defaultTable, templates, columns, preferInitial = false }: Props) {
+export function QueryRunner({ database, draftKey, initialSql = '', schema, defaultTable, templates, columns, preferInitial = false, autoRun = false }: Props) {
   const [sql, setSql] = useState(initialSql);
   const [readOnly, setReadOnly] = useState(false);
   const [stopOnError, setStopOnError] = useState(true);
@@ -117,6 +119,14 @@ export function QueryRunner({ database, draftKey, initialSql = '', schema, defau
     executeRef.current = execute;
   }, [execute]);
   const onRun = useCallback(() => executeRef.current(), []);
+
+  // Run once on arrival (guarded so React's double effects in development don't run it twice)
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!autoRun || autoRan.current || !initialSql.trim()) return;
+    autoRan.current = true;
+    runText(initialSql.trim());
+  }, [autoRun, initialSql, runText]);
 
   const elapsed =
     running && state.startedAt ? now - state.startedAt : state.elapsedMs;

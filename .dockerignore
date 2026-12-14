@@ -9,3 +9,10 @@ docker-compose.yml
 
 # MySQL Admin settings store (DATA_DIR)
 /data
+
+# End-to-end tests (not part of the image)
+tests
+.github
+playwright.config.ts
+test-results
+playwright-report

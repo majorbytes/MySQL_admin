@@ -6,10 +6,12 @@ import { cn } from '@/lib/utils';
 const ITEMS = [
   { href: '/server/status', label: 'Server' },
   { href: '/server/status/processes', label: 'Processes' },
+  { href: '/server/status/monitor', label: 'Monitor' },
+  { href: '/server/status/advisor', label: 'Advisor' },
   { href: '/server/status/all', label: 'All status variables' },
 ];
 
-/** The pill row under Status (Server · Processes · All status variables). */
+/** The pill row under Status (Server · Processes · Monitor · Advisor · All status variables). */
 export function StatusSubnav() {
   const pathname = usePathname();
   return (

@@ -45,3 +45,7 @@ next-env.d.ts
 
 # MySQL Admin settings store (DATA_DIR)
 /data
+
+# Playwright
+/test-results/
+/playwright-report/

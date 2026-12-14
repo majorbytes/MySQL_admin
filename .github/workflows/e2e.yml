@@ -1,0 +1,107 @@
+name: End-to-end tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: e2e (${{ matrix.db.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        db:
+          - { name: MySQL 8.4, image: 'mysql:8.4' }
+          - { name: MariaDB 11.4, image: 'mariadb:11.4' }
+
+    services:
+      db:
+        image: ${{ matrix.db.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: root-pass
+          MARIADB_ROOT_PASSWORD: root-pass
+        ports:
+          - 3306:3306
+
+    env:
+      DB_ROOT: mysql --protocol=tcp -h 127.0.0.1 -P 3306 -uroot -proot-pass
+      E2E_BASE_URL: http://localhost:3900
+      E2E_DB_HOST: 127.0.0.1
+      E2E_DB_PORT: 3306
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Wait for the database server
+        run: |
+          for i in $(seq 1 60); do
+            if $DB_ROOT -e 'SELECT VERSION()' 2>/dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "Database server did not start" >&2
+          exit 1
+
+      - name: Load the demo databases
+        run: |
+          $DB_ROOT < tests/fixtures/seed.sql
+          $DB_ROOT < tests/fixtures/users.sql
+
+      - name: Configure the app
+        run: |
+          {
+            echo "SESSION_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
+            echo "ALLOWED_DB_HOSTS=127.0.0.1,localhost"
+            echo "INSECURE_COOKIES=true"
+            echo "APP_PORT=3900"
+          } > .env
+
+      - name: Build
+        run: npm run build
+
+      - name: Start the app
+        run: |
+          nohup npm start > app.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fs -o /dev/null http://localhost:3900/connect; then exit 0; fi
+            sleep 1
+          done
+          cat app.log
+          exit 1
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the tests
+        run: npm run test:e2e
+
+      - name: App log
+        if: failure()
+        run: cat app.log
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ strategy.job-index }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
