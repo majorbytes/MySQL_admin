@@ -8,14 +8,34 @@ import { setSession, clearSession, clearAllSessions, poolId, switchSession } fro
 import { baseOptions, closePool } from '@/lib/db/pool-registry';
 import { assertHostAllowed } from '@/lib/db/host-policy';
 import { listDatabases } from '@/lib/db/connection';
+import { existsSync } from 'node:fs';
 import { rateLimit } from '@/lib/rate-limit';
 
-function mapMysqlError(err: unknown): { error: string; code?: string } {
+// Inside a Docker container "localhost" is the container itself, not the machine running Docker
+const IN_DOCKER = process.env.RUNNING_IN_CONTAINER === '1' || existsSync('/.dockerenv') || existsSync('/run/.containerenv');
+const LOOPBACK = /^(localhost|127(\.\d+){3}|::1|\[::1\])$/i;
+
+function mapMysqlError(err: unknown, host?: string): { error: string; code?: string } {
   const code = (err as { code?: string })?.code;
   switch (code) {
     case 'ER_ACCESS_DENIED_ERROR':
-      return { error: 'Access denied: check username/password.', code };
+      return {
+        error:
+          IN_DOCKER && host === 'host.docker.internal'
+            ? "Access denied. Check the username and password; the connection comes from Docker's network (172.x), so the account must allow that host, e.g. 'user'@'172.%'."
+            : 'Access denied: check username/password.',
+        code,
+      };
+    case 'ER_HOST_NOT_PRIVILEGED':
+      return { error: 'This MySQL server does not accept connections from the MySQL Admin host. Allow the account from that host (Docker: 172.x).', code };
     case 'ECONNREFUSED':
+      if (IN_DOCKER && host && LOOPBACK.test(host)) {
+        return {
+          error:
+            'Connection refused. MySQL Admin runs in Docker, where "localhost" is the container itself. For a MySQL server on this machine, run the app with host networking (see "MySQL on the same machine" in the README) or use host.docker.internal.',
+          code,
+        };
+      }
       return { error: 'Connection refused: is MySQL listening on that host/port?', code };
     case 'ETIMEDOUT':
       return { error: 'Connection timed out.', code };
@@ -57,7 +77,7 @@ export async function connectAction(
     probe = await mysql.createConnection(baseOptions(cfg));
     await probe.ping();
   } catch (err) {
-    return { ok: false, ...mapMysqlError(err) };
+    return { ok: false, ...mapMysqlError(err, cfg.host) };
   } finally {
     await probe?.end().catch(() => {});
   }

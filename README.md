@@ -122,7 +122,26 @@ docker compose up -d --build
 docker compose logs -f app
 ```
 
-For a MySQL server on the **same machine**, put `host.docker.internal` in `ALLOWED_DB_HOSTS` and connect to that host name from the login form. MySQL must listen on more than `127.0.0.1` (`bind-address` in `mysqld.cnf`) and the DB user must be allowed from the Docker network (e.g. `'user'@'172.%'`).
+#### MySQL on the same machine
+
+Inside a container, `localhost` means the container itself, so signing in to `localhost` fails with *Connection refused* even though MySQL is running on the server. Pick one of these:
+
+**Host networking (simplest).** The app shares the server's network, so `localhost` is the server and existing `'user'@'localhost'` accounts work unchanged. Create `docker-compose.override.yml` next to `docker-compose.yml` (Docker Compose 2.24 or newer):
+
+```yaml
+services:
+  app:
+    network_mode: host
+    ports: !reset []
+    extra_hosts: !reset []
+```
+
+Run `docker compose up -d --build` and sign in to host **`127.0.0.1`** (not `localhost`, which Node may try over IPv6 first). The app now listens directly on the server's `APP_PORT`; open it in the firewall if needed (`firewall-cmd --permanent --add-port=3000/tcp; firewall-cmd --reload`).
+
+**Keep the container isolated.** Sign in to host `host.docker.internal` (add it to `ALLOWED_DB_HOSTS`). Then:
+- MySQL must listen on more than `127.0.0.1`: `ss -ltnp | grep 3306` should show `*:3306` or `0.0.0.0:3306` (`bind-address` in the MySQL config).
+- The account must be allowed from Docker's network, e.g. `CREATE USER 'user'@'172.%' ...` with its grants, because the connection arrives from 172.x, not localhost.
+- With firewalld, Docker's network may need to be allowed to reach port 3306.
 
 Optional throwaway test database: `docker compose --profile devdb up -d` (host `mysql`, user `root`, password `rootpass`).
 
