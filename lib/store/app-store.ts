@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { ConnectionConfig } from '@/lib/db/types';
 
 /**
- * MySQL Admin's own small settings store (phpMyAdmin keeps these in its "configuration storage"
+ * Squeal Admin's own small settings store (phpMyAdmin keeps these in its "configuration storage"
  * database). A JSON file in DATA_DIR, keyed by database server; never holds passwords.
  * Writes are serialized in-process and atomic (temp file + rename).
  */

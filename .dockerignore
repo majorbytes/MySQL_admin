@@ -7,7 +7,7 @@ node_modules
 Dockerfile
 docker-compose.yml
 
-# MySQL Admin settings store (DATA_DIR)
+# Squeal Admin settings store (DATA_DIR)
 /data
 
 # End-to-end tests (not part of the image)

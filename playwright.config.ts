@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 export const AUTH_FILE = 'test-results/.auth/admin.json';
 
 /**
- * End-to-end tests against a running MySQL Admin and a real database server seeded with
+ * End-to-end tests against a running Squeal Admin and a real database server seeded with
  * tests/fixtures/seed.sql + users.sql. See tests/README.md.
  */
 export default defineConfig({

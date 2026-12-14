@@ -13,7 +13,7 @@ export default function HelpHome() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">How can we help?</h1>
           <p className="mt-1 text-muted-foreground">
-            Search the help, or pick a topic below. Every screen in MySQL Admin also has a <b>Help</b> link that opens the right topic.
+            Search the help, or pick a topic below. Every screen in Squeal Admin also has a <b>Help</b> link that opens the right topic.
           </p>
         </div>
         <Suspense fallback={<div className="h-11 rounded-lg border bg-card" />}>
@@ -47,7 +47,7 @@ export default function HelpHome() {
 
       <section className="grid gap-3 sm:grid-cols-2">
         <a
-          href={`${REPO_URL}/raw/main/docs/MySQL_Admin_User_Guide.pdf`}
+          href={`${REPO_URL}/raw/main/docs/Squeal_Admin_User_Guide.pdf`}
           target="_blank"
           rel="noreferrer"
           className="flex items-start gap-3 rounded-lg border bg-card p-4 hover:border-link/60"
@@ -61,7 +61,7 @@ export default function HelpHome() {
         <Link href="/help/about" className="flex items-start gap-3 rounded-lg border bg-card p-4 hover:border-link/60">
           <Info className="mt-0.5 h-5 w-5 text-link" aria-hidden />
           <span>
-            <span className="block font-semibold">About MySQL Admin</span>
+            <span className="block font-semibold">About Squeal Admin</span>
             <span className="text-[13px] text-muted-foreground">Version, license, source code and how to report a problem.</span>
           </span>
         </Link>

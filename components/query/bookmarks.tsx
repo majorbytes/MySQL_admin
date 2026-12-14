@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { HelpTip } from '@/components/help/help-tip';
 
 /**
- * phpMyAdmin's bookmarks: named queries saved on the MySQL Admin server (not in the browser),
+ * phpMyAdmin's bookmarks: named queries saved on the Squeal Admin server (not in the browser),
  * optionally shared with every account on this database server.
  */
 export function Bookmarks({
@@ -87,7 +87,7 @@ export function Bookmarks({
           <div className="flex items-center gap-1.5 text-sm font-semibold">
             Bookmarks{database ? <> in <span className="font-mono">{database}</span></> : ' (server)'}
             <HelpTip label="Bookmarks" href="/help/sql#bookmarks">
-              Saved, named queries. They are stored by MySQL Admin, so they follow you to any browser. Shared bookmarks are
+              Saved, named queries. They are stored by Squeal Admin, so they follow you to any browser. Shared bookmarks are
               visible to every account that signs in to this database server; only their creator can delete them.
             </HelpTip>
           </div>

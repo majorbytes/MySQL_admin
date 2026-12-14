@@ -94,7 +94,7 @@ export async function* sqlDump(
   const views = structures.filter((s) => s.table.kind === 'view');
 
   yield [
-    '-- MySQL Admin SQL dump',
+    '-- Squeal Admin SQL dump',
     `-- Database: ${quoteId(database)}`,
     `-- Server:   ${serverVersion}`,
     `-- Created:  ${new Date().toISOString()}`,

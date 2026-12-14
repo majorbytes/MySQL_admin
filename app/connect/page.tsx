@@ -4,6 +4,7 @@ import { listServerPresets } from '@/lib/servers';
 import { listDatabases } from '@/lib/db/connection';
 import { ConnectForm } from '@/components/connection/connect-form';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Logo } from '@/components/brand/logo';
 
 export default async function ConnectPage({ searchParams }: PageProps<'/connect'>) {
   const sp = await searchParams;
@@ -19,8 +20,7 @@ export default async function ConnectPage({ searchParams }: PageProps<'/connect'
     <main className="relative flex min-h-dvh flex-col items-center justify-center gap-6 p-6">
       <ThemeToggle className="absolute top-4 right-4" />
       <p className="text-3xl font-bold tracking-tight select-none">
-        <span className="text-link">MySQL</span>
-        <span className="text-amber-500">Admin</span>
+        <Logo iconClassName="h-10 w-10" />
       </p>
       <ConnectForm
         presets={listServerPresets()}

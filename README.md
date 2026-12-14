@@ -1,8 +1,12 @@
-# MySQL Admin
+<p align="center"><img src="app/icon.svg" width="96" height="96" alt="Squeal Admin logo"></p>
+
+# Squeal Admin
+
+*Formerly "MySQL Admin". Renamed so it isn't confused with MySQL's own `mysqladmin` command-line tool or Oracle's MySQL trademark.*
 
 A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps phpMyAdmin's familiar workflow (navigation tree, breadcrumb, Server / Database / Table tabs) on a modern stack: Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui and React Query. It runs in Docker or directly on Node.js.
 
-![MySQL Admin: browsing a table](docs/screenshot.png)
+![Squeal Admin: browsing a table](docs/screenshot.png)
 
 **Features**
 
@@ -25,15 +29,15 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 - Dark theme, plus a light theme modelled on phpMyAdmin's pmahomme
 - Built-in, searchable online help with context-aware links and (?) tips on tricky options
 
-**Documentation:** built-in online help (the **Help** link on every screen, or `/help`), plus the [User Guide (PDF)](docs/MySQL_Admin_User_Guide.pdf) with screenshots of every screen.
+**Documentation:** built-in online help (the **Help** link on every screen, or `/help`), plus the [User Guide (PDF)](docs/Squeal_Admin_User_Guide.pdf) with screenshots of every screen.
 
 ## Quick start
 
 You need a `.env` file first:
 
 ```bash
-git clone https://github.com/majorbytes/MySQL_admin.git
-cd MySQL_admin
+git clone https://github.com/majorbytes/squeal-admin.git
+cd squeal-admin
 cp .env.example .env
 # edit .env: set SESSION_SECRET (openssl rand -base64 48), ALLOWED_DB_HOSTS and APP_PORT
 ```
@@ -54,7 +58,7 @@ npm start
 
 Then open `http://<server>:<APP_PORT>` and sign in with a MySQL or MariaDB account. Full deployment notes, including running as a systemd service, are [below](#deploying-on-a-linux-server).
 
-> **Security:** MySQL Admin gives full database access to anyone who can sign in with a valid MySQL account. Don't expose it to the internet: run it on a trusted network, behind a VPN, or behind an HTTPS reverse proxy, and keep `ALLOWED_DB_HOSTS` as narrow as possible. See [SECURITY.md](SECURITY.md) to report a vulnerability.
+> **Security:** Squeal Admin gives full database access to anyone who can sign in with a valid MySQL account. Don't expose it to the internet: run it on a trusted network, behind a VPN, or behind an HTTPS reverse proxy, and keep `ALLOWED_DB_HOSTS` as narrow as possible. See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## Feature status
 
@@ -86,7 +90,7 @@ All settings live in a `.env` file in the project root (copy `.env.example`):
 | `MAX_IMPORT_MB` | `1024` | Largest file accepted by Import |
 | `UPLOAD_DIR` | system temp dir | Where uploads wait until they're imported (deleted afterwards, or after 1 hour) |
 | `DB_SERVERS` | (none) | Servers listed on the sign-in page: `Label=host[:port][+tls]`, comma separated, e.g. `Production=db1.example.com+tls,Reporting=10.0.0.5:3307`. Their hosts are allowed even if missing from `ALLOWED_DB_HOSTS` |
-| `DATA_DIR` | `./data` (Docker: `app-data` volume at `/app/data`) | MySQL Admin's own settings store (`store.json`): bookmarks and Designer layouts, per database server. No passwords |
+| `DATA_DIR` | `./data` (Docker: `app-data` volume at `/app/data`) | Squeal Admin's own settings store (`store.json`): bookmarks and Designer layouts, per database server. No passwords |
 
 Real environment variables (e.g. from systemd) override values in `.env`.
 
@@ -106,9 +110,9 @@ npm run dev
 ### 1. Clone and configure
 
 ```bash
-sudo mkdir -p /opt/MySQL_admin && sudo chown "$USER" /opt/MySQL_admin
-git clone https://github.com/majorbytes/MySQL_admin.git /opt/MySQL_admin
-cd /opt/MySQL_admin
+sudo mkdir -p /opt/squeal-admin && sudo chown "$USER" /opt/squeal-admin
+git clone https://github.com/majorbytes/squeal-admin.git /opt/squeal-admin
+cd /opt/squeal-admin
 cp .env.example .env
 sed -i "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -base64 48)|" .env
 nano .env   # set APP_PORT, ALLOWED_DB_HOSTS, INSECURE_COOKIES
@@ -156,26 +160,26 @@ npm start          # quick test; Ctrl+C to stop
 Run it as a service:
 
 ```bash
-sudo useradd --system --home /opt/MySQL_admin --shell /usr/sbin/nologin mysqladmin
-sudo chown -R mysqladmin:mysqladmin /opt/MySQL_admin
-sudo cp deploy/mysql-admin.service /etc/systemd/system/
+sudo useradd --system --home /opt/squeal-admin --shell /usr/sbin/nologin squealadmin
+sudo chown -R squealadmin:squealadmin /opt/squeal-admin
+sudo cp deploy/squeal-admin.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now mysql-admin
-journalctl -u mysql-admin -f
+sudo systemctl enable --now squeal-admin
+journalctl -u squeal-admin -f
 ```
 
 ### Updating to the latest version
 
 ```bash
-cd /opt/MySQL_admin
+cd /opt/squeal-admin
 git pull
 # Docker:
 docker compose up -d --build
 # or systemd:
-npm ci && npm run build && sudo systemctl restart mysql-admin
+npm ci && npm run build && sudo systemctl restart squeal-admin
 ```
 
-(With the systemd setup, run git/npm as the `mysqladmin` user, e.g. `sudo -u mysqladmin git pull`, or re-run the `chown` afterwards.)
+(With the systemd setup, run git/npm as the `squealadmin` user, e.g. `sudo -u squealadmin git pull`, or re-run the `chown` afterwards.)
 
 ### Firewall / HTTPS
 
@@ -201,7 +205,7 @@ Open the port if needed (`sudo ufw allow 3000/tcp`, using your `APP_PORT`). This
 - **User accounts**: the browser sends account names, privilege names and options, never SQL. The server checks privilege names against the columns of `mysql.user` / `mysql.db` on that server, compares the wanted privileges with the current ones and builds only the needed `GRANT` / `REVOKE`. Every change is a dry run first, so the confirmation shows the exact statements; passwords appear as `***` everywhere. Statements run on a dedicated connection with `NO_BACKSLASH_ESCAPES` cleared so escaped literals mean what they say. You can't drop, lock or rename the account you are logged in with. Dynamic privileges, roles and column-level privileges are left untouched.
 - **Sessions**: the encrypted session cookie holds up to 6 signed-in servers (AES-256-GCM, 8 hours each) and which one is current; switching never asks for or exposes a password. The browser only ever sees host, port and user. Saved servers live in the browser's localStorage and never include a password. Recent tables, query history and drafts are stored per server.
 - **Excel export** (`lib/transfer/xlsx.ts`): a small streaming .xlsx writer (inline strings, one sheet per table, zipped on the fly with fflate), so memory stays flat for large tables. Dates become Excel dates, numbers with more than 15 significant digits stay text, and over 1,048,576 rows continue on another sheet.
-- **Settings store** (`lib/store/app-store.ts`): phpMyAdmin keeps bookmarks and Designer coordinates in a configuration database; MySQL Admin keeps them in a JSON file under `DATA_DIR`, keyed by a hash of the database server's host and port, written atomically and serialized in-process. Bookmarks record the MySQL account that created them; shared ones are visible to every account on that server, and only the creator can delete them.
+- **Settings store** (`lib/store/app-store.ts`): phpMyAdmin keeps bookmarks and Designer coordinates in a configuration database; Squeal Admin keeps them in a JSON file under `DATA_DIR`, keyed by a hash of the database server's host and port, written atomically and serialized in-process. Bookmarks record the MySQL account that created them; shared ones are visible to every account on that server, and only the creator can delete them.
 - **BLOBs** (`/api/blob`): a value is fetched by the row's primary key (tables with one), up to 64 MB. Only PNG/JPEG/GIF/WebP/BMP (recognized by their bytes) may be shown inline; everything else downloads as an attachment, with `nosniff` and a sandboxing CSP.
 - Next.js 16: request interception lives in `proxy.ts` (formerly `middleware.ts`).
 
@@ -252,3 +256,7 @@ tests/
 ## License
 
 [MIT](LICENSE) © 2026 Allen Warren
+
+---
+
+MySQL is a trademark of Oracle Corporation. MariaDB is a trademark of MariaDB plc. Squeal Admin is an independent project and is not affiliated with or endorsed by them.

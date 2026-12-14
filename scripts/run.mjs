@@ -55,7 +55,7 @@ if (mode === 'dev') {
   env.NODE_ENV = 'production';
 }
 
-console.log(`> MySQL Admin (${mode}) on http://${host}:${port}`);
+console.log(`> Squeal Admin (${mode}) on http://${host}:${port}`);
 const child = spawn(cmd, args, { cwd: root, env, stdio: 'inherit' });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
 child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

@@ -15,6 +15,7 @@ import { useNavTables, useRefreshSchema } from '@/hooks/use-nav-tables';
 import { decodeParam } from '@/lib/params';
 import { loadRecent, onRecentChange, type RecentTable } from '@/lib/recent';
 import { cn } from '@/lib/utils';
+import { Logo } from '@/components/brand/logo';
 
 const enc = encodeURIComponent;
 const EXPANDED_KEY = 'dbx:nav-expanded';
@@ -80,9 +81,8 @@ export function NavTree({ databases, sessions, presets }: { databases: string[];
   return (
     <nav aria-label="Databases" className="flex h-full flex-col">
       <div className="space-y-2 border-b px-3 pt-3 pb-2">
-        <Link href="/server" className="block text-center text-xl leading-none font-bold tracking-tight select-none">
-          <span className="text-link">MySQL</span>
-          <span className="text-amber-500">Admin</span>
+        <Link href="/server" className="flex justify-center text-xl leading-none font-bold tracking-tight select-none" aria-label="Squeal Admin: home">
+          <Logo iconClassName="h-7 w-7" />
         </Link>
         <div className="flex items-center justify-center gap-0.5">
           <Link href="/server" className={iconBtn} title="Home" aria-label="Home">

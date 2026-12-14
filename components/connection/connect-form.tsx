@@ -194,7 +194,7 @@ export function ConnectForm({
               <Checkbox id="ssl" name="ssl" defaultChecked={prefill?.ssl ?? false} />
               <Label htmlFor="ssl" className="font-normal">Require TLS</Label>
               <HelpTip label="Require TLS" href="/help/getting-started#signing-in">
-                Encrypts the connection between MySQL Admin and the database server, and refuses to connect if the server doesn&apos;t support TLS. Recommended when the database is on another machine.
+                Encrypts the connection between Squeal Admin and the database server, and refuses to connect if the server doesn&apos;t support TLS. Recommended when the database is on another machine.
               </HelpTip>
             </div>
             <div className="space-y-2 rounded-md border border-dashed p-2.5">

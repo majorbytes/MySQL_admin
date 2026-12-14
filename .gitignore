@@ -43,7 +43,7 @@ next-env.d.ts
 # allow the env template
 !.env.example
 
-# MySQL Admin settings store (DATA_DIR)
+# Squeal Admin settings store (DATA_DIR)
 /data
 
 # Playwright

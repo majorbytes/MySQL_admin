@@ -12,14 +12,14 @@ export default function AboutPage() {
     { href: REPO_URL, icon: Code2, label: 'Source code', desc: 'GitHub repository, README and release history' },
     { href: `${REPO_URL}/issues`, icon: Bug, label: 'Report a problem', desc: 'Open an issue for bugs or feature requests' },
     { href: `${REPO_URL}/security`, icon: ShieldCheck, label: 'Security', desc: 'Report a vulnerability privately (please don’t open a public issue)' },
-    { href: `${REPO_URL}/raw/main/docs/MySQL_Admin_User_Guide.pdf`, icon: BookText, label: 'User Guide (PDF)', desc: 'Printable manual with screenshots' },
+    { href: `${REPO_URL}/raw/main/docs/Squeal_Admin_User_Guide.pdf`, icon: BookText, label: 'User Guide (PDF)', desc: 'Printable manual with screenshots' },
     { href: `${REPO_URL}/blob/main/LICENSE`, icon: Scale, label: 'MIT License', desc: 'Free to use, copy, modify and distribute' },
   ];
   return (
     <div className="max-w-3xl space-y-8">
       <header className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">
-          About <span className="text-link">MySQL</span><span className="text-amber-500">Admin</span>
+          About <span className="text-foreground">Squeal</span><span className="text-amber-500">Admin</span>
         </h1>
         <p className="text-muted-foreground">
           A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps phpMyAdmin&apos;s familiar
@@ -58,7 +58,7 @@ export default function AboutPage() {
 
       <p className="text-[13px] text-muted-foreground">
         MySQL is a trademark of Oracle Corporation. MariaDB is a trademark of MariaDB plc. phpMyAdmin is a project of the
-        phpMyAdmin team. MySQL Admin is an independent project and is not affiliated with or endorsed by them.
+        phpMyAdmin team. Squeal Admin is an independent project and is not affiliated with or endorsed by them.
       </p>
     </div>
   );

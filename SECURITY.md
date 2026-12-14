@@ -1,6 +1,6 @@
 # Security Policy
 
-MySQL Admin handles database credentials and gives full database access to anyone who can sign in, so security reports are taken seriously.
+Squeal Admin handles database credentials and gives full database access to anyone who can sign in, so security reports are taken seriously.
 
 ## Reporting a vulnerability
 
@@ -20,7 +20,7 @@ Only the latest version on the `main` branch receives security fixes.
 
 Most risk comes from how the app is exposed, not the code itself:
 
-- Don't expose MySQL Admin directly to the internet. Run it on a trusted network, behind a VPN, or behind an HTTPS reverse proxy with its own authentication.
+- Don't expose Squeal Admin directly to the internet. Run it on a trusted network, behind a VPN, or behind an HTTPS reverse proxy with its own authentication.
 - Set a strong, random `SESSION_SECRET` (`openssl rand -base64 48`) and keep `.env` readable only by the service user (`chmod 600 .env`).
 - Keep `ALLOWED_DB_HOSTS` as narrow as possible. It stops the app from being used to reach other hosts on your network.
 - Leave `INSECURE_COOKIES=false` unless the app is only reachable over plain HTTP on a trusted network.

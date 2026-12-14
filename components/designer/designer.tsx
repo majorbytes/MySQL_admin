@@ -135,7 +135,7 @@ export function Designer({ model, saved }: { model: DesignerModel; saved: Positi
         doc.text(`Database ${model.database}`, margin, margin + 4);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
-        doc.text(`${model.tables.length} tables, ${model.relations.length} foreign keys · MySQL Admin Designer`, pw - margin, margin + 4, { align: 'right' });
+        doc.text(`${model.tables.length} tables, ${model.relations.length} foreign keys · Squeal Admin Designer`, pw - margin, margin + 4, { align: 'right' });
         const k = Math.min((pw - margin * 2) / size.width, (ph - margin * 2 - 16) / size.height);
         await svg2pdf(el, doc, { x: margin, y: margin + 16, width: size.width * k, height: size.height * k });
         doc.save(`${base}.pdf`);

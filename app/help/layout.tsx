@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { ArrowRight, LifeBuoy } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { HelpSidebar } from '@/components/help/help-sidebar';
+import { Logo } from '@/components/brand/logo';
 
-export const metadata: Metadata = { title: { default: 'Help · MySQL Admin', template: '%s · MySQL Admin Help' } };
+export const metadata: Metadata = { title: { default: 'Help · Squeal Admin', template: '%s · Squeal Admin Help' } };
 
 /** The Help center is public (no sign-in needed), so it can be opened from the sign-in page too. */
 export default function HelpLayout({ children }: LayoutProps<'/help'>) {
@@ -13,10 +14,7 @@ export default function HelpLayout({ children }: LayoutProps<'/help'>) {
       <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <div className="mx-auto flex h-12 max-w-6xl items-center gap-3 px-4">
           <Link href="/help" className="flex items-center gap-2 font-bold tracking-tight">
-            <span>
-              <span className="text-link">MySQL</span>
-              <span className="text-amber-500">Admin</span>
-            </span>
+            <Logo />
             <span className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground">
               <LifeBuoy className="h-3.5 w-3.5" aria-hidden /> Help
             </span>
@@ -27,7 +25,7 @@ export default function HelpLayout({ children }: LayoutProps<'/help'>) {
               href="/server"
               className="hidden items-center gap-1 rounded-md border px-3 py-1.5 text-[13px] font-medium hover:bg-accent sm:inline-flex"
             >
-              Open MySQL Admin <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              Open Squeal Admin <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </Link>
           </div>
         </div>

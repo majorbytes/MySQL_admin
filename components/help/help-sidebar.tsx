@@ -14,7 +14,7 @@ export function HelpSidebar() {
   const pathname = usePathname();
   const links = [
     ...HELP_TOPICS.map((t) => ({ href: `/help/${t.slug}`, label: t.title, icon: <HelpIcon name={t.icon} className="h-4 w-4 shrink-0" /> })),
-    { href: '/help/about', label: 'About MySQL Admin', icon: <Info className="h-4 w-4 shrink-0" aria-hidden /> },
+    { href: '/help/about', label: 'About Squeal Admin', icon: <Info className="h-4 w-4 shrink-0" aria-hidden /> },
   ];
   return (
     <nav aria-label="Help topics">

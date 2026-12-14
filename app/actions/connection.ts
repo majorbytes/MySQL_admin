@@ -27,12 +27,12 @@ function mapMysqlError(err: unknown, host?: string): { error: string; code?: str
         code,
       };
     case 'ER_HOST_NOT_PRIVILEGED':
-      return { error: 'This MySQL server does not accept connections from the MySQL Admin host. Allow the account from that host (Docker: 172.x).', code };
+      return { error: 'This MySQL server does not accept connections from the Squeal Admin host. Allow the account from that host (Docker: 172.x).', code };
     case 'ECONNREFUSED':
       if (IN_DOCKER && host && LOOPBACK.test(host)) {
         return {
           error:
-            'Connection refused. MySQL Admin runs in Docker, where "localhost" is the container itself. For a MySQL server on this machine, run the app with host networking (see "MySQL on the same machine" in the README) or use host.docker.internal.',
+            'Connection refused. Squeal Admin runs in Docker, where "localhost" is the container itself. For a MySQL server on this machine, run the app with host networking (see "MySQL on the same machine" in the README) or use host.docker.internal.',
           code,
         };
       }

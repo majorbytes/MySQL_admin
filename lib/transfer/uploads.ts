@@ -10,7 +10,7 @@ import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 
 // Imports are uploaded to disk first, then executed from disk. That keeps memory flat for
 // multi-GB dumps and lets the upload (with a progress bar) finish before any SQL runs.
-const DIR = process.env.UPLOAD_DIR || path.join(os.tmpdir(), 'mysql-admin-uploads');
+const DIR = process.env.UPLOAD_DIR || path.join(os.tmpdir(), 'squeal-admin-uploads');
 export const MAX_UPLOAD_BYTES = (Number(process.env.MAX_IMPORT_MB) || 1024) * 1024 * 1024;
 const TTL_MS = 60 * 60 * 1000; // uploads that are never imported are removed after an hour
 

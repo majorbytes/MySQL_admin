@@ -1,6 +1,6 @@
 # End-to-end tests
 
-Browser tests (Playwright) that drive a running MySQL Admin against a real database server.
+Browser tests (Playwright) that drive a running Squeal Admin against a real database server.
 GitHub Actions runs them on every push and pull request against **MySQL 8.4** and **MariaDB 11.4**
 (`.github/workflows/e2e.yml`).
 
@@ -37,7 +37,7 @@ global settings (`max_connections`, `long_query_time`, `time_zone`, the event sc
    mysql -h127.0.0.1 -uroot -proot-pass < tests/fixtures/users.sql
    ```
 
-3. Build and start MySQL Admin with `ALLOWED_DB_HOSTS=127.0.0.1,localhost` and `INSECURE_COOKIES=true` in `.env`:
+3. Build and start Squeal Admin with `ALLOWED_DB_HOSTS=127.0.0.1,localhost` and `INSECURE_COOKIES=true` in `.env`:
 
    ```bash
    npm run build

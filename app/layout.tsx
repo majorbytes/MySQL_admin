@@ -6,7 +6,7 @@ import { Providers } from './providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'MySQL Admin',
+  title: 'Squeal Admin',
   description: 'A modern phpMyAdmin replacement',
 };
 

@@ -291,7 +291,7 @@ export async function executeRoutineAction(input: {
     return { ok: true, data: { sql: shown, sets, affectedRows, elapsedMs: Math.round(performance.now() - t0) } };
   } catch (e) {
     const err = e as { code?: string; errno?: number; sqlMessage?: string; message?: string };
-    if (err.code === 'PROTOCOL_SEQUENCE_TIMEOUT') return { ok: false, error: 'The routine ran for more than 2 minutes. MySQL Admin stopped waiting; it may still be running on the server (see Status › Processes).' };
+    if (err.code === 'PROTOCOL_SEQUENCE_TIMEOUT') return { ok: false, error: 'The routine ran for more than 2 minutes. Squeal Admin stopped waiting; it may still be running on the server (see Status › Processes).' };
     return fail(e);
   } finally {
     await conn?.end().catch(() => conn?.destroy());

@@ -1,0 +1,30 @@
+# systemd unit for running Squeal Admin without Docker.
+# Install:
+#   sudo cp deploy/squeal-admin.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now squeal-admin
+# Adjust User and WorkingDirectory below if you cloned somewhere other than /opt/squeal-admin.
+# Port and other settings come from /opt/squeal-admin/.env (APP_PORT etc.).
+
+[Unit]
+Description=Squeal Admin (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=squealadmin
+Group=squealadmin
+WorkingDirectory=/opt/squeal-admin
+ExecStart=/usr/bin/env node scripts/run.mjs start
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

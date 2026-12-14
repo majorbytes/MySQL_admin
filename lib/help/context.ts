@@ -1,6 +1,6 @@
 // Maps an app route to the help topic (and section) that explains it.
 
-export const REPO_URL = 'https://github.com/majorbytes/MySQL_admin';
+export const REPO_URL = 'https://github.com/majorbytes/squeal-admin';
 
 type Rule = [RegExp, string];
 
