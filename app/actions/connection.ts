@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import { ConnectionConfigSchema, type ActionResult } from '@/lib/db/types';
-import { setSession, clearSession, clearAllSessions, poolId, switchSession } from '@/lib/auth/session';
+import { setSession, clearSession, clearAllSessions, poolId, switchSession, secureCookies } from '@/lib/auth/session';
 import { baseOptions, closePool } from '@/lib/db/pool-registry';
 import { assertHostAllowed } from '@/lib/db/host-policy';
 import { listDatabases } from '@/lib/db/connection';
@@ -54,7 +54,18 @@ export async function connectAction(
   _prev: ActionResult<{ databases: string[] }> | null,
   formData: FormData,
 ): Promise<ActionResult<{ databases: string[] }>> {
-  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  const h = await headers();
+  // Browsers drop HTTPS-only cookies on plain-http pages (except localhost): say so instead of looping
+  const origin = h.get('origin') ?? '';
+  if (secureCookies() && /^http:\/\//i.test(origin) && !/^http:\/\/(localhost|127(\.\d+){3}|\[::1\])(:\d+)?$/i.test(origin) && h.get('x-forwarded-proto') !== 'https') {
+    return {
+      ok: false,
+      code: 'INSECURE_ORIGIN',
+      error:
+        'This page is open over plain http://, but the sign-in cookie is HTTPS-only, so you would be signed out at the next click. Open the app over https://, or have the administrator set INSECURE_COOKIES=true in .env and restart the app.',
+    };
+  }
+  const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
   if (!rateLimit(`connect:${ip}`, 10, 60_000)) {
     return { ok: false, error: 'Too many attempts. Try again in a minute.', code: 'RATE_LIMITED' };
   }

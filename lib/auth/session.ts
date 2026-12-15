@@ -61,6 +61,9 @@ async function read(): Promise<SessionPayload | null> {
   return raw ? unseal(raw) : null;
 }
 
+/** Whether the session cookie is HTTPS-only (production, unless INSECURE_COOKIES=true). */
+export const secureCookies = () => process.env.NODE_ENV === 'production' && process.env.INSECURE_COOKIES !== 'true';
+
 async function write(p: SessionPayload | null): Promise<void> {
   const jar = await cookies();
   if (!p || !p.list.length) {
@@ -70,7 +73,7 @@ async function write(p: SessionPayload | null): Promise<void> {
   const exp = Math.max(...p.list.map((e) => e.exp));
   jar.set(SESSION_COOKIE, seal(p), {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production' && process.env.INSECURE_COOKIES !== 'true',
+    secure: secureCookies(),
     sameSite: 'strict',
     path: '/',
     maxAge: Math.max(1, Math.round((exp - Date.now()) / 1000)),
