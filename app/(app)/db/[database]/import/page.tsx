@@ -8,7 +8,7 @@ export default async function DatabaseImportPage({ params, searchParams }: PageP
   const sp = await searchParams;
   const { tables, columns } = await getImportContext(database);
   return (
-    <Page className="max-w-5xl">
+    <Page className="max-w-7xl">
       <PageTitle>Importing into the database &quot;{database}&quot;</PageTitle>
       <ImportPanel key={database} database={database} tables={tables} columns={columns} initialTable={typeof sp.table === 'string' ? sp.table : undefined} />
     </Page>

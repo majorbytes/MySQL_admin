@@ -16,6 +16,8 @@ import { CsvParser, detectDelimiter, type Delimiter, type NullMarker } from '@/l
 import { formatBytesShort } from '@/lib/transfer/client';
 import { useImport } from '@/hooks/use-import';
 import { HelpTip } from '@/components/help/help-tip';
+import Link from 'next/link';
+import { NewTableDesigner, type NewTableRun } from './new-table-designer';
 
 interface Props {
   database: string;
@@ -47,6 +49,11 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
   const [onDuplicate, setOnDuplicate] = useState<'error' | 'ignore' | 'replace'>('error');
   const [atomic, setAtomic] = useState(true);
   const [mapping, setMapping] = useState<(string | null)[]>([]);
+  // CSV target: an existing table, or a new one designed from the file (database-level import only)
+  const [target, setTarget] = useState<'existing' | 'new'>(initialTable || baseTables.length ? 'existing' : 'new');
+  const allowNew = !initialTable;
+  const isNew = allowNew && target === 'new';
+  const [newTable, setNewTable] = useState<string | null>(null);
 
   const { state, start, cancel, reset } = useImport();
   const router = useRouter();
@@ -108,6 +115,19 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
   const duplicateTarget = new Set(mappedTargets).size !== mappedTargets.length;
   const csvReady = kind === 'csv' && !!table && width > 0 && mappedTargets.length > 0 && !duplicateTarget;
 
+  const runNew = (r: NewTableRun) => {
+    if (!file) return;
+    setNewTable(r.table);
+    void start(
+      file,
+      {
+        kind: 'csv', database, table: r.table, delimiter, hasHeader, nullMarker, mapping: r.mapping, onDuplicate, atomic,
+        create: r.create, transforms: r.transforms, dropOnFailure: r.dropOnFailure,
+      },
+      r.uploadId,
+    );
+  };
+
   const run = () => {
     if (!file) return;
     if (kind === 'sql') void start(file, { kind: 'sql', database, stopOnError });
@@ -125,7 +145,7 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
         <CardDescription>
           <span className="font-mono">.sql</span> / <span className="font-mono">.sql.gz</span> dumps (including mysqldump
           files) run statement by statement in <span className="font-mono">{database}</span>.{' '}
-          <span className="font-mono">.csv</span> / <span className="font-mono">.tsv</span> files load into a table you choose.
+          <span className="font-mono">.csv</span> / <span className="font-mono">.tsv</span> files load into a table you choose, or into a new table designed from the file.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -188,9 +208,24 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
 
         {file && kind === 'csv' && (
           <div className="space-y-4">
+            {allowNew && (
+              <fieldset className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm" disabled={busy}>
+                <legend className="sr-only">Import into</legend>
+                <label className="inline-flex items-center gap-1.5">
+                  <input type="radio" name="im-target" checked={target === 'existing'} onChange={() => setTarget('existing')} disabled={!baseTables.length} />
+                  An existing table
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <input type="radio" name="im-target" checked={target === 'new'} onChange={() => setTarget('new')} />
+                  A new table designed from this file
+                </label>
+              </fieldset>
+            )}
             <div className="flex flex-wrap items-end gap-4">
-              <Pick label="Into table" id="im-table" value={table} onChange={setTable} disabled={busy}
-                options={baseTables.map((t) => [t.name, t.name])} className="w-56" />
+              {!isNew && (
+                <Pick label="Into table" id="im-table" value={table} onChange={setTable} disabled={busy}
+                  options={baseTables.map((t) => [t.name, t.name])} className="w-56" />
+              )}
               <Pick label="Delimiter" id="im-delim" value={delimiter} onChange={(v) => setDelimiter(v as Delimiter)} disabled={busy}
                 options={Object.entries(DELIM_LABELS)} className="w-32" />
               <Pick label="NULL is written as" id="im-null" value={nullMarker} onChange={(v) => setNullMarker(v as NullMarker)} disabled={busy}
@@ -213,7 +248,19 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
               </div>
             </div>
 
-            {width === 0 ? (
+            {isNew ? (
+              <NewTableDesigner
+                key={`${file.name}|${file.size}|${file.lastModified}`}
+                database={database}
+                file={file}
+                delimiter={delimiter}
+                hasHeader={hasHeader}
+                nullMarker={nullMarker}
+                existingTables={tables.map((t) => t.name)}
+                busy={busy}
+                onRun={runNew}
+              />
+            ) : width === 0 ? (
               <p className="text-sm text-muted-foreground">Couldn&apos;t read any rows from the start of this file.</p>
             ) : (
               <div className="overflow-auto rounded-md border">
@@ -265,8 +312,8 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
                 </table>
               </div>
             )}
-            {duplicateTarget && <p className="text-xs text-destructive">Two CSV columns point at the same table column.</p>}
-            {width > 0 && mappedTargets.length === 0 && <p className="text-xs text-destructive">Map at least one column.</p>}
+            {!isNew && duplicateTarget && <p className="text-xs text-destructive">Two CSV columns point at the same table column.</p>}
+            {!isNew && width > 0 && mappedTargets.length === 0 && <p className="text-xs text-destructive">Map at least one column.</p>}
           </div>
         )}
 
@@ -276,7 +323,7 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
               <Button variant="destructive" onClick={() => void cancel()}>
                 <Square className="mr-1 h-4 w-4" aria-hidden /> Cancel
               </Button>
-            ) : (
+            ) : kind === 'csv' && isNew ? null : (
               <Button onClick={run} disabled={kind === 'csv' ? !csvReady : false}>
                 <FileUp className="mr-1 h-4 w-4" aria-hidden /> Import {kind === 'csv' ? `into ${table}` : 'SQL'}
               </Button>
@@ -319,6 +366,15 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
                     ? `${formatInt(state.statements)} statements, ${formatInt(state.rows)} rows affected`
                     : `${formatInt(state.rows)} rows`}
                   {state.errorCount > 0 && `, ${formatInt(state.errorCount)} statement(s) failed (see below)`}.
+                  {state.created && (
+                    <>
+                      {' '}Created table{' '}
+                      <Link className="pma-link font-mono" href={`/db/${encodeURIComponent(database)}/tables/${encodeURIComponent(state.created)}`}>
+                        {state.created}
+                      </Link>
+                      .
+                    </>
+                  )}
                 </span>
               </div>
             )}
@@ -332,7 +388,9 @@ export function ImportPanel({ database, tables, columns, initialTable }: Props) 
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   {state.fatal ??
-                    (state.rolledBack
+                    (state.dropped
+                      ? `Import failed, so the new table ${newTable ?? ''} was removed again. Fix the problem below and try again.`
+                      : state.rolledBack
                       ? 'Import failed and was rolled back. The table is unchanged.'
                       : `Import stopped at an error after ${formatInt(kind === 'sql' ? state.statements : state.rows)} ${kind === 'sql' ? 'statements' : 'rows'}.`)}
                 </AlertDescription>

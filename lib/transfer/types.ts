@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import { FilterSchema } from '@/lib/explorer/types';
+import { CreateTableSchema } from '@/lib/schema/create-table';
 import { DELIMITERS, NULL_MARKERS } from './csv';
+
+export const ValueTransformSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('none') }),
+  z.object({ kind: z.literal('emptyNull') }),
+  z.object({ kind: z.literal('bool') }),
+  z.object({ kind: z.literal('date'), order: z.enum(['YMD', 'MDY', 'DMY']) }),
+  z.object({ kind: z.literal('time') }),
+]);
 
 const identifier = z.string().min(1).max(64);
 const flag = (def: boolean) =>
@@ -55,12 +64,21 @@ export const ImportRunSchema = z.discriminatedUnion('kind', [
     mapping: z.array(identifier.nullable()).min(1).max(4096),
     onDuplicate: z.enum(['error', 'ignore', 'replace']),
     atomic: z.boolean(),
+    /** "Create a new table from this file": the table to create first (its name is `table`) */
+    create: CreateTableSchema.optional(),
+    /** per CSV column: how values are converted (dates, yes/no, empty → NULL) */
+    transforms: z.array(ValueTransformSchema.nullable()).max(4096).optional(),
+    /** drop the new table again if the import fails or is cancelled */
+    dropOnFailure: z.boolean().default(true),
   }),
 ]);
 export type ImportRun = z.infer<typeof ImportRunSchema>;
+export type ImportRunInput = z.input<typeof ImportRunSchema>;
 
 export type ImportEvent =
   | { type: 'progress'; bytesRead: number; totalBytes: number; statements: number; rows: number }
   | { type: 'error'; message: string; line?: number; sql?: string }
   | { type: 'done'; statements: number; rows: number; errors: number; elapsedMs: number; cancelled: boolean; rolledBack: boolean }
-  | { type: 'heartbeat' };
+  | { type: 'heartbeat' }
+  | { type: 'created'; table: string; sql: string }
+  | { type: 'dropped'; table: string };

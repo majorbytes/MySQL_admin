@@ -12,6 +12,7 @@ A modern, self-hosted replacement for phpMyAdmin for MySQL and MariaDB. It keeps
 
 - Browse, sort, filter, search, insert, edit, copy and delete rows; BLOB downloads and image thumbnails
 - Database-wide search (any/all words, phrase or regular expression, live progress)
+- Import a CSV into a **new table designed from the file**: Squeal Admin reads the file, suggests column names, the narrowest types that fit (numbers, decimals, dates in common formats, yes/no, JSON, text), NULLs and keys, lets you adjust them, then creates the table and loads it
 - Query builder (Database › Query): multi-table query by example with joins filled in from foreign keys, criteria, aggregates and sorting
 - Designer: drag-and-drop diagram of tables and foreign keys, exportable as SVG, PNG or PDF
 - Create and edit views

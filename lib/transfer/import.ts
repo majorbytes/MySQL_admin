@@ -9,6 +9,7 @@ import { registerQuery, unregisterQuery, type RunningQuery } from '@/lib/query/r
 import { quoteId } from '@/lib/schema/ddl';
 import { CsvParser } from './csv';
 import { StatementSplitter } from './sql-splitter';
+import { applyTransform } from './infer';
 import type { ImportEvent, ImportRun } from './types';
 
 const PROGRESS_EVERY_MS = 250;
@@ -36,7 +37,7 @@ async function isGzip(path: string): Promise<boolean> {
  * Yields decoded text chunks of the (optionally gzipped) upload, with the span of the file
  * each chunk came from, so progress reflects what has been executed, not what was read ahead.
  */
-async function* readText(path: string): AsyncGenerator<{ text: string; start: number; end: number }> {
+export async function* readText(path: string): AsyncGenerator<{ text: string; start: number; end: number }> {
   const raw = createReadStream(path, { highWaterMark: 64 * 1024 });
   const gz = await isGzip(path);
   const source = gz ? raw.pipe(createGunzip()) : raw;
@@ -147,19 +148,22 @@ export { isBinaryType } from '@/lib/rows/column-kinds';
 
 const HEX = /^0x([0-9a-f]{2})*$/i;
 
-export async function* runCsvImport(o: Common & Extract<ImportRun, { kind: 'csv' }> & { binaryColumns: Set<string> }): AsyncGenerator<ImportEvent> {
+export async function* runCsvImport(
+  o: Common & Extract<ImportRun, { kind: 'csv' }> & { binaryColumns: Set<string>; createSql?: string },
+): AsyncGenerator<ImportEvent> {
   const t0 = Date.now();
   let rows = 0;
   let errors = 0;
   let bytesRead = 0;
   let last = 0;
   let rolledBack = false;
+  let created = false;
   let conn: Connection | undefined;
   let entry: RunningQuery | undefined;
 
   const targets = o.mapping
-    .map((m, i) => ({ col: m, i, binary: !!m && o.binaryColumns.has(m) }))
-    .filter((x): x is { col: string; i: number; binary: boolean } => !!x.col);
+    .map((m, i) => ({ col: m, i, binary: !!m && o.binaryColumns.has(m), transform: o.transforms?.[i] ?? null }))
+    .filter((x): x is { col: string; i: number; binary: boolean; transform: (typeof x)['transform'] } => !!x.col);
   const verb = o.onDuplicate === 'replace' ? 'REPLACE' : o.onDuplicate === 'ignore' ? 'INSERT IGNORE' : 'INSERT';
   const insertSql = `${verb} INTO ${quoteId(o.table)} (${targets.map((t) => quoteId(t.col)).join(', ')}) VALUES ?`;
 
@@ -172,6 +176,17 @@ export async function* runCsvImport(o: Common & Extract<ImportRun, { kind: 'csv'
       return;
     }
     const p = conn.promise();
+    if (o.createSql) {
+      try {
+        await p.query(o.createSql);
+        created = true;
+        yield { type: 'created', table: o.table, sql: o.createSql };
+      } catch (err) {
+        yield { type: 'error', message: errorMessage(err), sql: o.createSql };
+        yield { type: 'done', statements: 0, rows, errors: 1, elapsedMs: Date.now() - t0, cancelled: false, rolledBack };
+        return;
+      }
+    }
     if (o.atomic) await p.query('START TRANSACTION');
 
     const parser = new CsvParser(o.delimiter, o.nullMarker);
@@ -213,7 +228,7 @@ export async function* runCsvImport(o: Common & Extract<ImportRun, { kind: 'csv'
         batchLines.push(lines[k]);
         batch.push(
           targets.map((t) => {
-            const v = row[t.i];
+            const v = t.transform ? applyTransform(row[t.i], t.transform) : row[t.i];
             return t.binary && v !== null && HEX.test(v) ? Buffer.from(v.slice(2), 'hex') : v;
           }),
         );
@@ -258,6 +273,16 @@ export async function* runCsvImport(o: Common & Extract<ImportRun, { kind: 'csv'
         rows = 0;
       } else {
         await p.query('COMMIT');
+      }
+    }
+    // A table created for this import goes again if the data didn't make it in (when asked to)
+    if (created && o.dropOnFailure && (failed || cancelled)) {
+      try {
+        await p.query(`DROP TABLE ${quoteId(o.table)}`);
+        rows = 0;
+        yield { type: 'dropped', table: o.table };
+      } catch (err) {
+        yield { type: 'error', message: `The new table could not be removed: ${errorMessage(err)}` };
       }
     }
     yield { type: 'progress', bytesRead, totalBytes: o.file.size, statements: 0, rows };

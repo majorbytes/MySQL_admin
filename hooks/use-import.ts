@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cancelQueryAction } from '@/app/actions/query';
-import type { ImportEvent, ImportRun } from '@/lib/transfer/types';
+import type { ImportEvent, ImportRunInput } from '@/lib/transfer/types';
 
 export type ImportPhase = 'idle' | 'uploading' | 'importing' | 'done' | 'failed' | 'cancelled';
 
@@ -17,14 +17,42 @@ export interface ImportState {
   rolledBack: boolean;
   elapsedMs: number | null;
   fatal: string | null; // upload/request-level failure
+  created: string | null; // table created for this import
+  dropped: boolean; // ...and removed again because the import failed
 }
 
 const INITIAL: ImportState = {
   phase: 'idle', uploaded: 0, fileSize: 0, bytesRead: 0, statements: 0, rows: 0,
-  errors: [], errorCount: 0, rolledBack: false, elapsedMs: null, fatal: null,
+  errors: [], errorCount: 0, rolledBack: false, elapsedMs: null, fatal: null, created: null, dropped: false,
 };
 
-type RunOptions = DistributiveOmit<ImportRun, 'uploadId'>;
+/** Sends a file to /api/import/upload (XHR, for progress) and resolves with its upload id. */
+export function uploadFile(file: File, onProgress: (loaded: number) => void, onXhr?: (x: XMLHttpRequest | null) => void) {
+  return new Promise<string>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    onXhr?.(xhr);
+    xhr.open('POST', `/api/import/upload?name=${encodeURIComponent(file.name)}`);
+    xhr.setRequestHeader('content-type', 'application/octet-stream');
+    xhr.upload.onprogress = (e) => onProgress(e.loaded);
+    xhr.onload = () => {
+      const body = (() => {
+        try {
+          return JSON.parse(xhr.responseText) as { uploadId?: string; error?: string };
+        } catch {
+          return {} as { uploadId?: string; error?: string };
+        }
+      })();
+      onXhr?.(null); // upload finished: Cancel must now target the import, not this request
+      if (xhr.status >= 200 && xhr.status < 300 && body.uploadId) resolve(body.uploadId);
+      else reject(new Error(body.error ?? `Upload failed (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error('Upload failed: network error'));
+    xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
+    xhr.send(file);
+  });
+}
+
+type RunOptions = DistributiveOmit<ImportRunInput, 'uploadId'>;
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /** Upload (XHR, for progress events) → run (fetch, NDJSON progress stream). */
@@ -47,34 +75,13 @@ export function useImport() {
     [],
   );
 
-  const start = useCallback(async (file: File, options: RunOptions) => {
-    const upload = (file: File) =>
-      new Promise<string>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhrRef.current = xhr;
-        xhr.open('POST', `/api/import/upload?name=${encodeURIComponent(file.name)}`);
-        xhr.setRequestHeader('content-type', 'application/octet-stream');
-        xhr.upload.onprogress = (e) => update({ uploaded: e.loaded });
-        xhr.onload = () => {
-          const body = (() => {
-            try {
-              return JSON.parse(xhr.responseText) as { uploadId?: string; error?: string };
-            } catch {
-              return {} as { uploadId?: string; error?: string };
-            }
-          })();
-          xhrRef.current = null; // upload finished: Cancel must now target the import, not this request
-        if (xhr.status >= 200 && xhr.status < 300 && body.uploadId) resolve(body.uploadId);
-          else reject(new Error(body.error ?? `Upload failed (${xhr.status})`));
-        };
-        xhr.onerror = () => reject(new Error('Upload failed: network error'));
-        xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
-        xhr.send(file);
-      });
+  /** Uploads `file` (unless `existingUploadId` is given: it was uploaded already, e.g. to analyze it) and runs the import. */
+  const start = useCallback(async (file: File, options: RunOptions, existingUploadId?: string) => {
+    const upload = (f: File) => uploadFile(f, (loaded) => update({ uploaded: loaded }), (x) => (xhrRef.current = x));
 
     setState({ ...INITIAL, phase: 'uploading', fileSize: file.size });
     try {
-      const uploadId = await upload(file);
+      const uploadId = existingUploadId ?? (await upload(file));
       uploadIdRef.current = uploadId;
       update({ phase: 'importing', uploaded: file.size });
 
@@ -106,6 +113,8 @@ export function useImport() {
           const e = JSON.parse(line) as ImportEvent;
           if (e.type === 'progress') update({ bytesRead: e.bytesRead, statements: e.statements, rows: e.rows });
           else if (e.type === 'error') update((s) => ({ errors: s.errors.length < 100 ? [...s.errors, e] : s.errors, errorCount: s.errorCount + 1 }));
+          else if (e.type === 'created') update({ created: e.table });
+          else if (e.type === 'dropped') update({ dropped: true });
           else if (e.type === 'done') {
             finished = true;
             update({
